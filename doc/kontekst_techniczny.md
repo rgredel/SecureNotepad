@@ -18,7 +18,7 @@ Projekt będzie realizowany w oparciu o wzorzec **MVVM (Model-View-ViewModel)** 
 Zastosujemy podział funkcjonalny (by feature) lub warstwowy. Dla tej skali projektu zalecany jest jasny podział na pakiety:
 
 ```text
-com.example.securenotepad
+pl.edu.pk.securenotepad
 ├── data
 │   ├── crypto          // Logika kryptograficzna
 │   │   └── CryptoManager.java

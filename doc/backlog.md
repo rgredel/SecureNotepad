@@ -18,15 +18,21 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 ## 🏁 Sprint 1: Fundamenty Danych (Backend)
 *Cel: Mamy działającą warstwę szyfrowania i zapisu plików. Zero UI.*
 
-### [TODO] T-1.1: Struktura Projektu
+### [DONE] T-1.1: Struktura Projektu
 **Opis:** Utwórz strukturę pakietów zgodnie z `kontekst_techniczny.md`.
 **Akcja:**
-1. W folderze `com.example.securenotepad` utwórz pakiety:
+1. W folderze `pl.edu.pk.securenotepad` utworzono pakiety:
    - `data.crypto`
    - `data.model`
    - `data.repository`
    - `ui.main`
    - `util`
+2. Dodano pliki `.gitkeep` do śledzenia pustych katalogów
+3. Poprawiono namespace w dokumentacji (com.example -> pl.edu.pk)
+4. Napisano test jednostkowy `ProjectStructureTest` (weryfikacja manualna OK)
+**Uwagi techniczne:** 
+- Gradle 8.13 ma problem z Java 25.0.1 w Kotlin DSL
+- Dodano Java Toolchain (Java 17) do build.gradle.kts dla przyszłej kompatybilności
 
 ### [TODO] T-1.2: Implementacja `CryptoManager`
 **Opis:** Klasa do obsługi Android Keystore.
