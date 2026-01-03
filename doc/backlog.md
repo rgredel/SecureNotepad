@@ -178,13 +178,43 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Przygotowany na unidirectional data flow z LiveData/StateFlow
 - errorWithContent() użyteczny przy błędach zapisu (zachowuje edytowany tekst)
 
-### [TODO] T-2.2: Implementacja `MainViewModel`
+### [CLOSED] T-2.2: Implementacja `MainViewModel`
 **Opis:** ViewModel obsługujący logikę.
 **Wymagania:**
 - Dziedziczy po `androidx.lifecycle.ViewModel`.
 - Używa `ExecutorService` do operacji w tle (nie blokuj UI Thread!).
 - Posiada `MutableLiveData<NoteState>`.
 - Metody publiczne: `loadNote()`, `saveNote(String)`, `clearNote()`.
+
+**Implementacja:**
+- ✅ Utworzono `MainViewModel.java` - ViewModel z lifecycle awareness
+  * Extends androidx.lifecycle.ViewModel
+  * Dependency: NoteRepository (injected przez constructor)
+  * ExecutorService (SingleThreadExecutor) dla operacji w tle
+  * MutableLiveData<NoteState> z getterem LiveData<NoteState>
+  * Metody publiczne:
+    - `loadNote()` - ładuje notatkę w tle, ustawia loading → success/error
+    - `saveNote(String)` - zapisuje w tle, przy błędzie zachowuje tekst (errorWithContent)
+    - `clearNote()` - usuwa notatkę w tle
+  * `getNoteState()` - observable LiveData dla UI
+  * `onCleared()` - cleanup ExecutorService (zapobiega wyciekom pamięci)
+  * Pełna obsługa błędów z user-friendly komunikatami po polsku
+- ✅ Utworzono `MainViewModelFactory.java` - ViewModelProvider.Factory
+  * Tworzy MainViewModel z NoteRepository dependency
+  * Automatycznie używa ApplicationContext
+  * Obsługa błędów przy tworzeniu Repository
+- ✅ Dodano zależności do build.gradle:
+  * androidx.lifecycle:lifecycle-viewmodel:2.8.7
+  * androidx.lifecycle:lifecycle-livedata:2.8.7
+- ✅ Kod kompiluje się bez błędów
+
+**Uwagi techniczne:**
+- ExecutorService z pojedynczym wątkiem (newSingleThreadExecutor) - operacje sekwencyjne
+- postValue() zamiast setValue() - bezpieczne z background thread
+- loadNote() sprawdza noteExists() przed odczytem (unika FileNotFoundException dla pustego stanu)
+- saveNote() używa errorWithContent() przy błędzie zapisu - zachowuje edytowany tekst użytkownika
+- onCleared() wykonuje shutdown() na ExecutorService - zapobiega wyciekom
+- Factory pattern dla dependency injection bez Dagger/Hilt
 
 ---
 
