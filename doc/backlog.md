@@ -63,7 +63,7 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Klucz jest generowany z `setRandomizedEncryptionRequired(true)` dla bezpieczeństwa
 - Format zaszyfrowanych danych: [12B IV][encrypted data][16B GCM tag]
 
-### [DONE] T-1.3: Modeli i `FileHelper`
+### [CLOSED] T-1.3: Modeli i `FileHelper`
 **Opis:** Klasy pomocnicze do danych.
 **Akcja:**
 1. `data/model/NoteData.java`: Prosta klasa POJO z polem `String content` (w przyszłości JSON).
