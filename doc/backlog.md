@@ -98,7 +98,7 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Pliki zapisywane w internal storage: `/data/data/pl.edu.pk/files/`
 - NoteData przygotowany na przyszłą serializację JSON
 
-### [DONE] T-1.4: Implementacja `NoteRepository`
+### [CLOSED] T-1.4: Implementacja `NoteRepository`
 **Opis:** Fasada łącząca `CryptoManager` i pliki.
 **Plik:** `data/repository/NoteRepository.java`
 **Metody:**
