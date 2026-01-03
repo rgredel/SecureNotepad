@@ -37,7 +37,7 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Zaktualizowano konfigurację do Java 21
 **Git:** Zmergowano do `master` (commit: feat(T-1.1))
 
-### [TODO] T-1.2: Implementacja `CryptoManager`
+### [DONE] T-1.2: Implementacja `CryptoManager`
 **Opis:** Klasa do obsługi Android Keystore.
 **Wymagania Techniczne (Java):**
 - Plik: `data/crypto/CryptoManager.java`
@@ -47,6 +47,21 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Metoda `decrypt(InputStream, OutputStream)`: Odszyfrowuje strumieniowo.
 - **Kluczowe:** Użyj transformacji `AES/GCM/NoPadding`.
 **Acceptance Criteria:** Kod kompiluje się, zawiera obsługę wyjątków.
+
+**Implementacja:**
+- ✅ Utworzono `CryptoManager.java` z wzorcem Singleton
+- ✅ Metoda `getOrCreateKey()` - generuje/pobiera klucz AES-256-GCM z Android Keystore
+- ✅ Metoda `encrypt()` - szyfrowanie strumieniowe z zapisem IV (12 bajtów) na początku
+- ✅ Metoda `decrypt()` - deszyfrowanie strumieniowe z odczytem IV
+- ✅ Transformacja: AES/GCM/NoPadding (authenticated encryption)
+- ✅ Kompletna obsługa wyjątków (GeneralSecurityException, IOException)
+- ✅ Testy instrumentowane w `androidTest` (5 testów weryfikujących round-trip, randomizację IV, różne rozmiary danych)
+- ✅ Kod kompiluje się bez błędów
+
+**Uwagi techniczne:**
+- Android Keystore nie działa w testach jednostkowych (JUnit), dlatego testy przeniesiono do `androidTest`
+- Klucz jest generowany z `setRandomizedEncryptionRequired(true)` dla bezpieczeństwa
+- Format zaszyfrowanych danych: [12B IV][encrypted data][16B GCM tag]
 
 ### [TODO] T-1.3: Modeli i `FileHelper`
 **Opis:** Klasy pomocnicze do danych.
