@@ -141,7 +141,7 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 ## 🏗️ Sprint 2: Logika Biznesowa
 *Cel: ViewModel zarządza stanem, ale nadal nie mamy widoku.*
 
-### [DONE] T-2.1: Definicja Stanów (`NoteState`)
+### [CLOSED] T-2.1: Definicja Stanów (`NoteState`)
 **Opis:** Klasa reprezentująca stan UI.
 **Plik:** `ui/main/NoteState.java`
 **Pola:**
