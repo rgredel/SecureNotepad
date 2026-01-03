@@ -1,0 +1,222 @@
+package pl.edu.pk.securenotepad.data.repository;
+
+import android.content.Context;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.FileNotFoundException;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Testy instrumentowane dla NoteRepository.
+ * Wymagają uruchomienia na prawdziwym urządzeniu lub emulatorze (Android Keystore).
+ */
+@RunWith(AndroidJUnit4.class)
+public class NoteRepositoryTest {
+
+    private Context context;
+    private NoteRepository repository;
+
+    @Before
+    public void setUp() throws Exception {
+        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        repository = new NoteRepository(context);
+        // Cleanup przed testem
+        repository.deleteNote();
+    }
+
+    @After
+    public void tearDown() {
+        // Cleanup po teście
+        if (repository != null) {
+            repository.deleteNote();
+        }
+    }
+
+    @Test
+    public void testConstructor_withValidContext_succeeds() throws Exception {
+        NoteRepository repo = new NoteRepository(context);
+        assertNotNull("Repository should be created", repo);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testConstructor_withNullContext_throwsException() throws Exception {
+        new NoteRepository(null);
+    }
+
+    @Test
+    public void testSaveNote_createsEncryptedFile() throws Exception {
+        String testNote = "This is a test note";
+
+        repository.saveNote(testNote);
+
+        assertTrue("Note file should exist after save", repository.noteExists());
+    }
+
+    @Test
+    public void testSaveAndLoadNote_roundTrip() throws Exception {
+        String originalNote = "This is my secret note with some special characters: !@#$%^&*()";
+
+        repository.saveNote(originalNote);
+        String loadedNote = repository.loadNote();
+
+        assertEquals("Loaded note should match saved note", originalNote, loadedNote);
+    }
+
+    @Test
+    public void testSaveNote_overwritesPreviousNote() throws Exception {
+        String firstNote = "First note";
+        String secondNote = "Second note that should overwrite the first";
+
+        repository.saveNote(firstNote);
+        repository.saveNote(secondNote);
+        String loadedNote = repository.loadNote();
+
+        assertEquals("Should load the second note", secondNote, loadedNote);
+    }
+
+    @Test
+    public void testLoadNote_withoutSaving_throwsFileNotFoundException() {
+        try {
+            repository.loadNote();
+            assertTrue("Should have thrown FileNotFoundException", false);
+        } catch (FileNotFoundException e) {
+            // Expected
+            assertTrue(true);
+        } catch (Exception e) {
+            assertTrue("Should throw FileNotFoundException, got: " + e.getClass(), false);
+        }
+    }
+
+    @Test
+    public void testNoteExists_returnsFalseWhenNoNote() {
+        assertFalse("Note should not exist initially", repository.noteExists());
+    }
+
+    @Test
+    public void testNoteExists_returnsTrueAfterSave() throws Exception {
+        repository.saveNote("Test note");
+        assertTrue("Note should exist after save", repository.noteExists());
+    }
+
+    @Test
+    public void testDeleteNote_removesNote() throws Exception {
+        repository.saveNote("Note to delete");
+
+        boolean deleted = repository.deleteNote();
+
+        assertTrue("Delete should return true", deleted);
+        assertFalse("Note should not exist after delete", repository.noteExists());
+    }
+
+    @Test
+    public void testDeleteNote_withoutNote_returnsFalse() {
+        boolean deleted = repository.deleteNote();
+        assertFalse("Delete of non-existent note should return false", deleted);
+    }
+
+    @Test
+    public void testSaveNote_withEmptyString() throws Exception {
+        String emptyNote = "";
+
+        repository.saveNote(emptyNote);
+        String loadedNote = repository.loadNote();
+
+        assertEquals("Empty note should be saved and loaded correctly", emptyNote, loadedNote);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testSaveNote_withNull_throwsException() throws Exception {
+        repository.saveNote(null);
+    }
+
+    @Test
+    public void testSaveNote_withLongText() throws Exception {
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 10000; i++) {
+            longText.append("This is line ").append(i).append(" of a very long note.\n");
+        }
+        String originalNote = longText.toString();
+
+        repository.saveNote(originalNote);
+        String loadedNote = repository.loadNote();
+
+        assertEquals("Long note should be saved and loaded correctly", originalNote, loadedNote);
+    }
+
+    @Test
+    public void testSaveNote_withUnicodeCharacters() throws Exception {
+        String unicodeNote = "Zażółć gęślą jaźń 🔐 密码 пароль";
+
+        repository.saveNote(unicodeNote);
+        String loadedNote = repository.loadNote();
+
+        assertEquals("Unicode characters should be preserved", unicodeNote, loadedNote);
+    }
+
+    @Test
+    public void testSaveNote_withNewlines() throws Exception {
+        String multilineNote = "Line 1\nLine 2\nLine 3\n\nLine 5";
+
+        repository.saveNote(multilineNote);
+        String loadedNote = repository.loadNote();
+
+        assertEquals("Newlines should be preserved", multilineNote, loadedNote);
+    }
+
+    @Test
+    public void testMultipleSaveLoadCycles() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            String note = "Note iteration " + i;
+            repository.saveNote(note);
+            String loaded = repository.loadNote();
+            assertEquals("Iteration " + i + " should match", note, loaded);
+        }
+    }
+
+    @Test
+    public void testSaveLoadDelete_fullCycle() throws Exception {
+        String testNote = "Full cycle test note";
+
+        // Save
+        assertFalse("Note should not exist initially", repository.noteExists());
+        repository.saveNote(testNote);
+        assertTrue("Note should exist after save", repository.noteExists());
+
+        // Load
+        String loadedNote = repository.loadNote();
+        assertEquals("Loaded note should match", testNote, loadedNote);
+
+        // Delete
+        boolean deleted = repository.deleteNote();
+        assertTrue("Delete should succeed", deleted);
+        assertFalse("Note should not exist after delete", repository.noteExists());
+    }
+
+    @Test
+    public void testConcurrentRepository_usingSameKeystore() throws Exception {
+        // Test że dwa instancje repository używają tego samego klucza z Keystore
+        NoteRepository repo1 = new NoteRepository(context);
+        NoteRepository repo2 = new NoteRepository(context);
+
+        String originalNote = "Note saved by repo1";
+        repo1.saveNote(originalNote);
+
+        // repo2 powinno móc odczytać notatkę zapisaną przez repo1
+        String loadedByRepo2 = repo2.loadNote();
+        assertEquals("repo2 should be able to decrypt note from repo1", originalNote, loadedByRepo2);
+
+        repo1.deleteNote();
+    }
+}
+
