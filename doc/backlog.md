@@ -1,0 +1,112 @@
+# Agile Backlog (AI Agent / Copilot)
+
+Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez agenta AI. Każde zadanie jest samowystarczalne i zawiera kontekst techniczny.
+
+> **Statusy:** [TODO], [IN_PROGRESS], [DONE], [CLOSED]
+>
+> ⚠️ **ZASADA:** Agent może oznaczyć zadanie jako [DONE]. Dopiero gdy UŻYTKOWNIK zmieni status na **[CLOSED]**, Agent może pobrać kolejne zadanie.
+
+**Definition of Done (DoD) dla każdego zadania:**
+1.  **Kod:** Skompilowany i zgodny z `kontekst_techniczny.md`.
+2.  **Testy:** Utworzone i przechodzące testy jednostkowe (JUnit) dla nowej logiki.
+3.  **Dokumentacja:**
+    - Kod **samo-opisujący się** (Clean Code) - brak zbędnych komentarzy.
+    - **Dokumentacja Projektowa:** Aktualizacja plików w katalogu `doc/` zgodnie z `doc/standardy_dokumentacji.md`.
+
+---
+
+## 🏁 Sprint 1: Fundamenty Danych (Backend)
+*Cel: Mamy działającą warstwę szyfrowania i zapisu plików. Zero UI.*
+
+### [TODO] T-1.1: Struktura Projektu
+**Opis:** Utwórz strukturę pakietów zgodnie z `kontekst_techniczny.md`.
+**Akcja:**
+1. W folderze `com.example.securenotepad` utwórz pakiety:
+   - `data.crypto`
+   - `data.model`
+   - `data.repository`
+   - `ui.main`
+   - `util`
+
+### [TODO] T-1.2: Implementacja `CryptoManager`
+**Opis:** Klasa do obsługi Android Keystore.
+**Wymagania Techniczne (Java):**
+- Plik: `data/crypto/CryptoManager.java`
+- Zastosuj wzorzec Singletona lub Dependency Injection (manualne).
+- Metoda `SecretKey getKey()`: Pobiera lub generuje klucz AES (256-bit) w Keystore.
+- Metoda `encrypt(InputStream, OutputStream)`: Szyfruje strumieniowo (CipherOutputStream).
+- Metoda `decrypt(InputStream, OutputStream)`: Odszyfrowuje strumieniowo.
+- **Kluczowe:** Użyj transformacji `AES/GCM/NoPadding`.
+**Acceptance Criteria:** Kod kompiluje się, zawiera obsługę wyjątków.
+
+### [TODO] T-1.3: Modeli i `FileHelper`
+**Opis:** Klasy pomocnicze do danych.
+**Akcja:**
+1. `data/model/NoteData.java`: Prosta klasa POJO z polem `String content` (w przyszłości JSON).
+2. `data/repository/FileHelper.java`: Metody `saveFile(filename, bytes)` i `readFile(filename)`. Użyj `Context.openFileOutput`.
+
+### [TODO] T-1.4: Implementacja `NoteRepository`
+**Opis:** Fasada łącząca `CryptoManager` i pliki.
+**Plik:** `data/repository/NoteRepository.java`
+**Metody:**
+- `void saveNote(String text)`: Zamienia tekst na bajty -> `CryptoManager.encrypt` -> Zapis do pliku.
+- `String loadNote()`: Odczyt pliku -> `CryptoManager.decrypt` -> Zamiana na String.
+
+---
+
+## 🏗️ Sprint 2: Logika Biznesowa
+*Cel: ViewModel zarządza stanem, ale nadal nie mamy widoku.*
+
+### [TODO] T-2.1: Definicja Stanów (`NoteState`)
+**Opis:** Klasa reprezentująca stan UI.
+**Plik:** `ui/main/NoteState.java`
+**Pola:**
+- `boolean isLoading`
+- `String noteContent` (może być null)
+- `String error` (może być null)
+
+### [TODO] T-2.2: Implementacja `MainViewModel`
+**Opis:** ViewModel obsługujący logikę.
+**Wymagania:**
+- Dziedziczy po `androidx.lifecycle.ViewModel`.
+- Używa `ExecutorService` do operacji w tle (nie blokuj UI Thread!).
+- Posiada `MutableLiveData<NoteState>`.
+- Metody publiczne: `loadNote()`, `saveNote(String)`, `clearNote()`.
+
+---
+
+## 🎨 Sprint 3: Interfejs Użytkownika (UI)
+*Cel: Aplikacja działa i pozwala zapisać notatkę.*
+
+### [TODO] T-3.1: Layout `activity_main.xml`
+**Elementy:**
+- `EditText` (id: `et_note_content`) - multiline.
+- `Button` (id: `btn_save`) - "Zapisz".
+- `Button` (id: `btn_clear`) - "Wyczyść".
+- `ProgressBar` (id: `progress_bar`) - domyślnie ukryty (`View.GONE`).
+
+### [TODO] T-3.2: Implementacja `MainActivity`
+**Akcja:**
+- Inicjalizacja ViewModelu.
+- Obserwacja `LiveData` -> Aktualizacja UI (ukrywanie/pokazywanie progress baru, ustawianie tekstu).
+- Obsługa kliknięć przycisków.
+
+---
+
+## 🛡️ Sprint 4: Security Boost (Biometria & Flags)
+
+### [TODO] T-4.1: Secure Flag
+**Akcja:** W `MainActivity.onCreate` dodaj `getWindow().setFlags(FLAG_SECURE, FLAG_SECURE)`.
+
+### [TODO] T-4.2: Biometric Helper
+**Opis:** Klasa `ui/util/BiometricHelper.java` obsługująca `BiometricPrompt`.
+
+---
+
+## 🕵️ Sprint 5: Hardening (NDK)
+
+### [TODO] T-5.1: Moduł NDK
+**Akcja:** Utworzenie `cpp/native-lib.cpp`, konfiguracja `CMakeLists.txt`.
+
+### [TODO] T-5.2: Integracja JNI
+**Akcja:** Metoda `native String stringFromJNI()` w Javie.

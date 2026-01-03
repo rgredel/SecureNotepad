@@ -1,0 +1,1 @@
+follow doc/agent_profile.md 
