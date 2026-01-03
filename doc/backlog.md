@@ -63,11 +63,40 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Klucz jest generowany z `setRandomizedEncryptionRequired(true)` dla bezpieczeństwa
 - Format zaszyfrowanych danych: [12B IV][encrypted data][16B GCM tag]
 
-### [TODO] T-1.3: Modeli i `FileHelper`
+### [DONE] T-1.3: Modeli i `FileHelper`
 **Opis:** Klasy pomocnicze do danych.
 **Akcja:**
 1. `data/model/NoteData.java`: Prosta klasa POJO z polem `String content` (w przyszłości JSON).
 2. `data/repository/FileHelper.java`: Metody `saveFile(filename, bytes)` i `readFile(filename)`. Użyj `Context.openFileOutput`.
+
+**Implementacja:**
+- ✅ Utworzono `NoteData.java` - POJO z polem `String content`
+  * Konstruktor domyślny i z parametrem
+  * Gettery/settery z walidacją (null -> empty string)
+  * Implementacja equals(), hashCode(), toString()
+  * Adnotacje @NonNull dla lepszej kompatybilności
+- ✅ Utworzono `FileHelper.java` - klasa pomocnicza do operacji na plikach
+  * `saveFile()` - zapis do internal storage (MODE_PRIVATE)
+  * `readFile()` - odczyt z internal storage
+  * `fileExists()` - sprawdzanie istnienia pliku
+  * `deleteFile()` - usuwanie pliku
+  * Pełna walidacja parametrów (IllegalArgumentException)
+  * Buforowane operacje I/O (8KB buffer)
+- ✅ Testy jednostkowe `NoteDataTest` (10 testów)
+  * Wszystkie konstruktory i metody
+  * Walidacja null -> empty string
+  * equals/hashCode contract
+- ✅ Testy instrumentowane `FileHelperTest` (13 testów)
+  * Round-trip zapis/odczyt
+  * Edge cases (puste dane, duże dane 1MB)
+  * Walidacja parametrów
+  * Obsługa błędów (FileNotFoundException)
+- ✅ Kod kompiluje się bez błędów i ostrzeżeń
+
+**Uwagi techniczne:**
+- FileHelper używa `Context.openFileOutput(MODE_PRIVATE)` dla bezpieczeństwa
+- Pliki zapisywane w internal storage: `/data/data/pl.edu.pk/files/`
+- NoteData przygotowany na przyszłą serializację JSON
 
 ### [TODO] T-1.4: Implementacja `NoteRepository`
 **Opis:** Fasada łącząca `CryptoManager` i pliki.
