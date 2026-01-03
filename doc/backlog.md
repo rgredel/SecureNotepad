@@ -221,18 +221,84 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 ## 🎨 Sprint 3: Interfejs Użytkownika (UI)
 *Cel: Aplikacja działa i pozwala zapisać notatkę.*
 
-### [TODO] T-3.1: Layout `activity_main.xml`
+### [CLOSED] T-3.1: Layout `activity_main.xml`
 **Elementy:**
 - `EditText` (id: `et_note_content`) - multiline.
 - `Button` (id: `btn_save`) - "Zapisz".
 - `Button` (id: `btn_clear`) - "Wyczyść".
 - `ProgressBar` (id: `progress_bar`) - domyślnie ukryty (`View.GONE`).
 
-### [TODO] T-3.2: Implementacja `MainActivity`
+**Implementacja:**
+- ✅ Utworzono `activity_main.xml` z ConstraintLayout
+  * EditText (`et_note_content`):
+    - Multiline z `textMultiLine|textNoSuggestions`
+    - Scrollable z `android:scrollbars="vertical"`
+    - Gravity top|start dla poprawnego wyświetlania
+    - Zajmuje całą dostępną przestrzeń (0dp height)
+    - importantForAutofill="no" dla bezpieczeństwa
+  * Button Zapisz (`btn_save`):
+    - Pełna szerokość po lewej (50% ekranu)
+    - Material Design style
+  * Button Wyczyść (`btn_clear`):
+    - Pełna szerokość po prawej (50% ekranu)
+    - TextButton style (less prominent)
+  * ProgressBar (`progress_bar`):
+    - Wyśrodkowany na ekranie
+    - Domyślnie ukryty (visibility="gone")
+    - tools:visibility="visible" dla preview
+  * Padding 16dp dla całego layoutu
+  * Marginsy między elementami (8dp, 16dp)
+- ✅ Dodano stringi do `strings.xml`:
+  * app_name: "Bezpieczny Notatnik"
+  * hint_note_content, btn_save, btn_clear
+  * Error messages (dla przyszłego użycia)
+- ✅ Layout kompiluje się bez błędów
+- ✅ ID w snake_case zgodnie z `kontekst_techniczny.md`
+
+**Uwagi techniczne:**
+- ConstraintLayout dla nowoczesnego, responsywnego UI
+- EditText z inputType="textNoSuggestions" - bezpieczeństwo (brak sugestii klawiatury)
+- importantForAutofill="no" - zapobiega autofill wrażliwych danych
+- tools:context=".ui.main.MainActivity" - przygotowanie na T-3.2
+
+### [CLOSED] T-3.2: Implementacja `MainActivity`
 **Akcja:**
 - Inicjalizacja ViewModelu.
 - Obserwacja `LiveData` -> Aktualizacja UI (ukrywanie/pokazywanie progress baru, ustawianie tekstu).
 - Obsługa kliknięć przycisków.
+
+**Implementacja:**
+- ✅ Utworzono `MainActivity.java` - główna Activity aplikacji
+  * Extends AppCompatActivity
+  * ViewBinding enabled (ActivityMainBinding)
+  * Inicjalizacja MainViewModel z MainViewModelFactory
+  * Metoda `initViewModel()` - tworzy ViewModel z factory
+  * Metoda `setupObservers()` - obserwuje LiveData<NoteState>
+  * Metoda `updateUI(NoteState)` - aktualizuje UI na podstawie stanu:
+    - isLoading → pokazuje ProgressBar, blokuje kontrolki
+    - hasContent → aktualizuje EditText (z ochroną przed pętlą)
+    - hasError → wyświetla Toast z komunikatem błędu
+  * Metoda `setupListeners()` - obsługuje kliknięcia:
+    - btnSave → wywołuje viewModel.saveNote(text)
+    - btnClear → wywołuje viewModel.clearNote()
+  * `loadNote()` wywoływane w onCreate - ładuje notatkę przy starcie
+  * `onDestroy()` - cleanup binding (zapobiega wyciekom pamięci)
+- ✅ Zaktualizowano `AndroidManifest.xml`:
+  * Dodano MainActivity jako launcher activity
+  * Intent filter: MAIN + LAUNCHER
+  * android:exported="true" (required for launcher)
+- ✅ Włączono ViewBinding w build.gradle:
+  * buildFeatures { viewBinding true }
+- ✅ Kod kompiluje się i builduje bez błędów
+
+**Uwagi techniczne:**
+- ViewBinding zamiast findViewById - type safety i null safety
+- Lambda expressions dla OnClickListener - clean code
+- Obserwacja LiveData na lifecycleOwner (this) - automatyczny cleanup
+- Ochrona przed pętlą aktualizacji w updateUI (sprawdza czy tekst się zmienił)
+- setSelection() ustawia kursor na końcu tekstu po załadowaniu
+- Toast.LENGTH_LONG dla komunikatów błędów - użytkownik ma czas przeczytać
+- Cleanup binding w onDestroy() - zapobiega memory leaks
 
 ---
 

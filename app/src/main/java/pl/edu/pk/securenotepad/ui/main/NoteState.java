@@ -1,4 +1,4 @@
-﻿package pl.edu.pk.securenotepad.ui.main;
+package pl.edu.pk.securenotepad.ui.main;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 public class NoteState {
