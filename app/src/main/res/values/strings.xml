@@ -1,3 +1,13 @@
 <resources>
-    <string name="app_name">BAM_Project</string>
+    <string name="app_name">Bezpieczny Notatnik</string>
+
+    <!-- Main Activity -->
+    <string name="hint_note_content">Wprowadź treść notatki…</string>
+    <string name="btn_save">Zapisz</string>
+    <string name="btn_clear">Wyczyść</string>
+
+    <!-- Error messages -->
+    <string name="error_load_failed">Nie udało się załadować notatki</string>
+    <string name="error_save_failed">Nie udało się zapisać notatki</string>
+    <string name="error_clear_failed">Nie udało się wyczyścić notatki</string>
 </resources>
