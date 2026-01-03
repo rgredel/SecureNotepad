@@ -141,13 +141,42 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 ## 🏗️ Sprint 2: Logika Biznesowa
 *Cel: ViewModel zarządza stanem, ale nadal nie mamy widoku.*
 
-### [TODO] T-2.1: Definicja Stanów (`NoteState`)
+### [DONE] T-2.1: Definicja Stanów (`NoteState`)
 **Opis:** Klasa reprezentująca stan UI.
 **Plik:** `ui/main/NoteState.java`
 **Pola:**
 - `boolean isLoading`
 - `String noteContent` (może być null)
 - `String error` (może być null)
+
+**Implementacja:**
+- ✅ Utworzono `NoteState.java` - immutable state object
+  * 3 pola: isLoading, noteContent (nullable), error (nullable)
+  * Konstruktor pełny dla elastyczności
+  * Static factory methods dla czytelności:
+    - `initial()` - stan początkowy
+    - `loading()` - operacja w toku
+    - `success(content)` - notatka załadowana
+    - `error(message)` - błąd bez zachowanej treści
+    - `errorWithContent(message, content)` - błąd z zachowaną treścią
+  * Helper methods: `hasError()`, `hasContent()`
+  * Pełna walidacja parametrów (IllegalArgumentException)
+  * Implementacja equals(), hashCode(), toString()
+  * Adnotacje @NonNull/@Nullable dla type safety
+- ✅ Testy jednostkowe `NoteStateTest` (27 testów)
+  * Wszystkie factory methods
+  * Walidacja parametrów (null, empty)
+  * equals/hashCode contract
+  * Helper methods
+  * toString format (z truncation długich tekstów)
+  * State transitions (typowy flow i error scenarios)
+- ✅ Kod kompiluje się bez błędów
+
+**Uwagi techniczne:**
+- Immutable pattern - wszystkie pola final, brak setterów
+- Factory methods zamiast konstruktorów dla lepszej czytelności
+- Przygotowany na unidirectional data flow z LiveData/StateFlow
+- errorWithContent() użyteczny przy błędach zapisu (zachowuje edytowany tekst)
 
 ### [TODO] T-2.2: Implementacja `MainViewModel`
 **Opis:** ViewModel obsługujący logikę.
