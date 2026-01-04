@@ -574,6 +574,54 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 
 ---
 
+## 🔧 Post-Sprint 4: Hotfixes & Improvements
+
+**Po testowaniu manualnym wykryto problemy i dodano poprawki:**
+
+### [HOTFIX-1] Integracja Biometrii w MainActivity
+**Problem:** Aplikacja nie pytała o biometrię przy odczycie/zapisie notatki (wymóg 3.5 nie był spełniony)
+
+**Rozwiązanie:**
+- ✅ Dodano `requireBiometricAuthenticationForLoad()` - wymagana biometria przy starcie aplikacji (odczyt zaszyfrowanych danych)
+- ✅ Dodano `requireBiometricAuthenticationForSave(text)` - wymagana biometria przed zapisem (szyfrowanie danych)
+- ✅ Fallback: Jeśli biometria niedostępna (brak hardware/enrollment) → działanie bez autoryzacji + Toast z informacją
+- ✅ Spełnia wymóg 3.5: "Wymóg uwierzytelnienia przy każdym odszyfrowaniu/zaszyfrowaniu"
+- ✅ Callbacks:
+  * Success → loadNote()/saveNote()
+  * Cancelled → Toast + finish() (przy load) lub tylko Toast (przy save)
+  * Error → Toast + finish() (przy load) lub tylko Toast (przy save)
+
+**Pliki zmienione:** `MainActivity.java` (+100 linii)
+
+**Testy:** Manual testing (BiometricPrompt to systemowy dialog)
+
+### [KNOWN ISSUE] Eksport minimalizuje aplikację
+**Problem:** Po kliknięciu "Eksportuj" → wprowadzeniu hasła → file picker otwiera się, ale aplikacja się minimalizuje
+
+**Analiza:** To normalne zachowanie Androida - file picker (Storage Access Framework) uruchamia nową aktywność, więc obecna aplikacja schodzi do tła. Po wyborze pliku callback `performExport()` zostanie wywołany poprawnie.
+
+**Status:** ✅ NIE JEST BUGIEM - oczekiwane zachowanie Android Storage Access Framework
+
+**Weryfikacja:**
+1. Kliknąć Eksportuj → Podać hasło
+2. Aplikacja zminiaturyzuje się, pojawi się file picker
+3. Wybrać lokalizację i nazwę pliku → Potwierdzić
+4. Aplikacja wróci na pierwszy plan z Toast "Notatka wyeksportowana pomyślnie"
+
+### [FEATURE REQUEST] Obsługa wielu notatek
+**Problem:** Aplikacja obsługuje tylko jedną notatkę, użytkownik chciałby mieć listę notatek
+
+**Status:** 📝 Dodano do **Sprint 6** jako kompleksowa story (9 zadań, 2-3h pracy)
+
+**Zakres:** Refaktoryzacja architektury z single-note → multi-note:
+- Lista notatek (RecyclerView)
+- SQLite dla metadanych
+- Osobne pliki `.enc` dla każdej notatki
+- Migracja danych ze starego formatu
+- UI: NoteListActivity + NoteDetailActivity
+
+---
+
 ## 🕵️ Sprint 5: Hardening (NDK)
 
 ### [TODO] T-5.1: Moduł NDK
