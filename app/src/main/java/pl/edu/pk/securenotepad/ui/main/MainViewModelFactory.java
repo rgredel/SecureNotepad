@@ -7,10 +7,13 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
 import pl.edu.pk.securenotepad.data.repository.NoteRepository;
+import pl.edu.pk.securenotepad.ui.notelist.NoteListViewModel;
 
 /**
- * Factory do tworzenia MainViewModel z zależnościami.
- * Potrzebna bo ViewModel wymaga NoteRepository w konstruktorze.
+ * Factory do tworzenia ViewModels z zależnościami.
+ * Potrzebna bo ViewModele wymagają NoteRepository w konstruktorze.
+ *
+ * Sprint 6: Rozszerzone o NoteListViewModel.
  */
 public class MainViewModelFactory implements ViewModelProvider.Factory {
 
@@ -28,17 +31,22 @@ public class MainViewModelFactory implements ViewModelProvider.Factory {
     @NonNull
     @Override
     public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
-        if (modelClass.isAssignableFrom(MainViewModel.class)) {
-            try {
-                NoteRepository repository = new NoteRepository(applicationContext);
+        try {
+            NoteRepository repository = new NoteRepository(applicationContext);
+
+            if (modelClass.isAssignableFrom(MainViewModel.class)) {
                 @SuppressWarnings("unchecked")
                 T viewModel = (T) new MainViewModel(repository);
                 return viewModel;
-            } catch (Exception e) {
-                throw new RuntimeException("Cannot create MainViewModel", e);
+            } else if (modelClass.isAssignableFrom(NoteListViewModel.class)) {
+                @SuppressWarnings("unchecked")
+                T viewModel = (T) new NoteListViewModel(repository);
+                return viewModel;
             }
+        } catch (Exception e) {
+            throw new RuntimeException("Cannot create ViewModel", e);
         }
+
         throw new IllegalArgumentException("Unknown ViewModel class: " + modelClass.getName());
     }
 }
-

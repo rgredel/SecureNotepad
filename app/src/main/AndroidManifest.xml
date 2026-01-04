@@ -12,14 +12,20 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.BAM_Project">
 
+        <!-- Sprint 6: NoteListActivity jest teraz głównym ekranem (lista notatek) -->
         <activity
-            android:name=".ui.main.MainActivity"
+            android:name=".ui.notelist.NoteListActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- MainActivity używany do edycji pojedynczej notatki -->
+        <activity
+            android:name=".ui.main.MainActivity"
+            android:exported="false" />
 
     </application>
 
