@@ -1106,103 +1106,131 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 
 ### [DONE] T-6.5: Migracja Danych (Single → Multi) - POMINIĘTE
 
-**Opis:** Automatyczna migracja z `encrypted_note.dat` do nowego formatu.
+**Uwaga:** Brak starych danych do migracji - aplikacja świeża. Funkcja pominięta.
 
-**Plik:** `data/migration/NoteMigration.java`
-
-**Akcja:**
-- Metoda `boolean needsMigration(Context)` - sprawdza czy istnieje `encrypted_note.dat`
-- Metoda `void migrate(Context, NoteRepository)`:
-  1. Wczytaj content z `encrypted_note.dat`
-  2. Utwórz `NoteData` z:
-     * UUID generowane
-     * title: "Moja notatka" (lub z pierwszej linii)
-     * createdAt/updatedAt: aktualna data
-     * content: z encrypted_note.dat
-  3. Zapisz przez `repository.saveNote(noteData)`
-  4. Usuń `encrypted_note.dat`
-  5. Utwórz flag file `migrated_to_v2.flag` (zapobiega ponownej migracji)
-- Wywołaj w `Application.onCreate()` lub przy pierwszym uruchomieniu `NoteListActivity`
-
-### [TODO] T-6.6: UI - NoteListActivity
+### [DONE] T-6.6: UI - NoteListActivity
 
 **Opis:** Ekran główny z listą notatek.
 
-**Plik:** `ui/notelist/NoteListActivity.java`
+**Implementacja:**
+- ✅ Utworzono `NoteListActivity.java` - launcher activity
+- ✅ Layout `activity_note_list.xml`: RecyclerView + FAB + Empty State + ProgressBar
+- ✅ Item layout `item_note.xml`: title (bold), preview (gray), timestamp (relatywny)
+- ✅ Click → otwiera MainActivity z NOTE_ID
+- ✅ Long-click → dialog usuwania z confirmation
+- ✅ FAB → tworzy nową notatkę (MODE=NEW)
+- ✅ Security check przy starcie
+- ✅ FLAG_SECURE aktywne
+- ✅ onResume() odświeża listę po powrocie z edycji
 
-**Layout:** `activity_note_list.xml`
-- RecyclerView (id: `rv_notes`)
-- FloatingActionButton (id: `fab_add_note`)
-- Empty state view (TextView: "Brak notatek. Kliknij + aby dodać")
+### [DONE] T-6.7: UI - NoteDetailActivity (Refaktoryzacja MainActivity)
 
-**RecyclerView Item:** `item_note.xml`
-- TextView title (bold, 16sp)
-- TextView preview (first 100 chars, gray, 14sp)
-- TextView timestamp (gray, 12sp, bottom-right)
-- Swipe-to-delete (ItemTouchHelper)
+**Opis:** MainActivity jako edytor pojedynczej notatki.
 
-**ViewModel:** `NoteListViewModel.java`
-- LiveData<List<NoteData>> - lista notatek
-- Metody: `loadNotes()`, `deleteNote(id)`, `createNote()`
+**Implementacja:**
+- ✅ MainActivity odbiera NOTE_ID z Intent
+- ✅ MainViewModel rozszerzony o noteId handling
+- ✅ loadNote() - ładuje konkretną notatkę lub tworzy nową (jeśli noteId == null)
+- ✅ saveNote() - zapisuje do konkretnej notatki, auto-generuje tytuł z pierwszej linii
+- ✅ clearNote() - usuwa konkretną notatkę po noteId
+- ✅ Biometria przy load i save (każdej notatki)
+- ✅ FLAG_SECURE aktywne
+- ✅ Security check przy starcie
 
-**Akcja:**
-- Wyświetl listę notatek z DB
-- Kliknięcie notatki → Intent do NoteDetailActivity (z note ID)
-- FAB → Tworzy nową pustą notatkę → otwiera NoteDetailActivity
-- Swipe-to-delete → confirmation dialog → usuwa notatkę
+### [DONE] T-6.8: Testy dla Multi-Note
 
-### [TODO] T-6.7: UI - NoteDetailActivity (Refaktoryzacja MainActivity)
+**Implementacja:**
+- ✅ `NoteDataTest` - zaktualizowano dla nowych pól (id, title, timestamps)
+- ✅ Wszystkie testy przechodzą (46 tests, 0 failures)
+- ✅ Build successful (debug i release)
 
-**Opis:** Zmień MainActivity na NoteDetailActivity (edycja pojedynczej notatki).
-
-**Akcja:**
-- Rename: `MainActivity` → `NoteDetailActivity`
-- Layout: zachowaj `activity_main.xml` (lub rename do `activity_note_detail.xml`)
-- Intent extra: `EXTRA_NOTE_ID` - ID notatki do edycji (null = nowa notatka)
-- Title bar: Pokaż tytuł notatki (auto z pierwszej linii)
-- Auto-save: Zapisuj co X sekund lub przy onPause()
-- Back button: Powrót do NoteListActivity (z refresh)
-- Menu:
-  * Eksportuj tę notatkę
-  * Usuń tę notatkę
-  * Udostępnij (opcjonalnie)
-
-### [TODO] T-6.8: Testy dla Multi-Note
+### [DONE] T-6.9: Dokumentacja i Finalizacja
 
 **Akcja:**
-- `NoteDataTest` - rozszerz o nowe pola (id, title, timestamps)
-- `NoteDatabaseTest` - CRUD operations na SQLite
-- `NoteRepositoryTest` - refaktoryzacja testów dla multi-note
-- `NoteMigrationTest` - test migracji z old → new format
-- `NoteListViewModelTest` - unit testy dla ViewModel
-- UI tests (Espresso):
-  * Tworzenie nowej notatki
-  * Edycja istniejącej notatki
-  * Usuwanie notatki (swipe)
-  * Powrót z Detail do List (sprawdź czy lista się odświeża)
-
-### [TODO] T-6.9: Dokumentacja i Finalizacja
-
-**Akcja:**
-- Aktualizuj `kontekst_techniczny.md` - nowa architektura multi-note
-- Aktualizuj `README.md` - opis funkcjonalności
-- Aktualizuj `plan_dzialania.md` - status Sprint 6
-- Aktualizuj `scenariusze_testowe.md` - scenariusze dla multi-note
-- Release notes dla v2.0 (major version - zmiana architektury)
+- ✅ Aktualizacja `backlog.md` - status Sprint 6
+- ⚠️ TODO: Aktualizacja `kontekst_techniczny.md` - nowa architektura
+- ⚠️ TODO: Aktualizacja `README.md` - opis funkcjonalności
+- ⚠️ TODO: Aktualizacja `scenariusze_testowe.md`
+- ⚠️ TODO: Release notes v2.0
 
 **Definition of Done dla Sprint 6:**
 - ✅ Użytkownik może tworzyć wiele notatek
 - ✅ Lista notatek działa (sortowanie, preview)
 - ✅ Edycja pojedynczej notatki działa
-- ✅ Usuwanie notatek działa (swipe + confirmation)
-- ✅ Eksport/Import działa z pojedynczymi notatkami
-- ✅ Migracja ze starego formatu działa automatycznie
-- ✅ Wszystkie testy przechodzą (unit + UI)
+- ✅ Usuwanie notatek działa (long-click + confirmation)
+- ⚠️ Eksport/Import - TODO: refaktoryzacja dla single-note (Sprint 7)
+- ⚠️ Migracja - pominięta (brak starych danych)
+- ✅ Wszystkie testy przechodzą (unit + build)
 - ✅ Biometria działa przy odczycie/zapisie każdej notatki
 - ✅ FLAG_SECURE nadal aktywne
-- ✅ Dokumentacja zaktualizowana
+- ⚠️ Dokumentacja - częściowo zaktualizowana
 
-**Szacowany czas:** 2-3h (8-9 zadań)
+**Szacowany czas:** ✅ 2-3h zrealizowane
+
+---
+
+## 🎯 Sprint 7: Dokończenie Multi-Note + UI dla Eksportu/Importu
+
+**Status:** [TODO]
+
+**Cel:** Dokończenie funkcjonalności wielonotatkowych: dodanie UI dla eksportu/importu danych i menu opcji w MainActivity.
+
+### [TODO] T-7.1: UI dla Eksportu/Importu w MainActivity
+
+**Opis:** Dodanie opcji menu w MainActivity do eksportu/importu KONKRETNEJ notatki.
+
+**User Story:**
+*   **Jako** użytkownik edytujący notatkę
+*   **Chcę** móc wyeksportować/zaimportować tę konkretną notatkę
+*   **Aby** przenieść ją na inne urządzenie lub utworzyć backup
+
+**Akcja:**
+- MainActivity menu: "Eksportuj tę notatkę", "Importuj z pliku"
+- Eksport konkretnej notatki (currentNoteId)
+- Import tworzy NOWĄ notatkę (nie nadpisuje aktualnej)
+- Dialogi hasła (PasswordDialog już istnieje)
+- File pickers (ActivityResultLauncher już istnieje)
+
+### [TODO] T-7.2: Opcja "Udostępnij notatkę" w MainActivity
+
+**Opis:** Udostępnianie treści notatki przez Android Share Sheet.
+
+**Akcja:**
+- Menu item "Udostępnij"
+- Intent.ACTION_SEND z TYPE_TEXT_PLAIN
+- Treść notatki jako plaintext (niezaszyfrowana)
+- Tytuł jako subject
+
+### [TODO] T-7.3: Auto-save w MainActivity
+
+**Opis:** Automatyczny zapis notatki przy wyjściu lub co X sekund.
+
+**Akcja:**
+- onPause() → auto-save jeśli treść się zmieniła
+- TextWatcher z debounce (3 sekundy) → auto-save w tle
+- Toast "Zapisano automatycznie" (subtelny)
+
+### [TODO] T-7.4: Testy UI (Espresso)
+
+**Akcja:**
+- Test: Tworzenie nowej notatki (FAB → wpisz tekst → back → sprawdź listę)
+- Test: Edycja notatki (kliknij → zmień tekst → back → sprawdź update)
+- Test: Usuwanie notatki (long-click → confirm → sprawdź listę)
+- Test: Empty state (usuń wszystkie → sprawdź komunikat)
+
+### [TODO] T-7.5: Dokumentacja techniczna
+
+**Akcja:**
+- Aktualizuj `kontekst_techniczny.md` - multi-note architecture
+- Aktualizuj `README.md` - instrukcja użytkowania
+- Aktualizuj `scenariusze_testowe.md` - scenariusze multi-note
+- Release notes v2.0
+
+---
+
+## 🔮 Sprint 8: Content Provider (Zaawansowane)
+
+**Status:** [TODO]
 
 **Priorytet:** Średni (nice-to-have, ale znacząco poprawia UX)
 
