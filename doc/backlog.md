@@ -1203,6 +1203,308 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 
 ---
 
+## 🔐 Sprint 7: Inter-App Data Sharing (Content Provider z Biometrią)
+
+**Cel:** Aplikacja staje się usługą dla innych aplikacji - udostępnia dane przez Content Provider z zabezpieczeniem biometrycznym przy każdym dostępie.
+
+**Wymagania z dokumentacji projektu:**
+> "Aplikacja staje się przy okazji usługą dla innych aplikacji, ale niełatwą do złamania:
+> program powinien móc udostępnić zapisane dane innej aplikacji (sposób dowolny, może być content provider, albo coś innego), 
+> ale każdorazowy dostęp może być po pomyślnym odblokowaniu pinem lub biometrią (jak w tym punkcie na ocenę 3.5)."
+
+### User Story: Bezpieczne Udostępnianie Danych
+*   **Jako** użytkownik
+*   **Chcę** udostępnić moje zaszyfrowane notatki innym aplikacjom (np. Tasker, Automate, inne)
+*   **Aby** automatyzować procesy, ale z zachowaniem pełnego bezpieczeństwa (biometria przy każdym dostępie)
+
+**Kryteria akceptacji:**
+1. **Content Provider** - udostępnia notatki przez standardowy Android API
+2. **Autoryzacja biometryczna** - każde zapytanie wymaga biometrii/PIN
+3. **Permissions** - tylko aplikacje z określonym permission mogą pytać
+4. **Read-only access** - inne aplikacje mogą tylko odczytywać (opcjonalnie write z biometrią)
+5. **Logging** - każdy dostęp logowany (timestamp, package name aplikacji)
+6. **Revokable access** - użytkownik może cofnąć dostęp dla aplikacji
+
+### [TODO] T-7.1: Secure Content Provider
+
+**Opis:** Implementacja Content Provider z biometryczną autoryzacją dostępu.
+
+**Architektura:**
+- `NotesContentProvider` - dziedziczy z `ContentProvider`
+- URI: `content://pl.edu.pk.securenotepad.provider/notes`
+- Metody: `query()`, `insert()`, `update()`, `delete()`
+- Każda metoda wymaga biometrii przed wykonaniem
+
+**Implementacja:**
+
+#### Plik: `provider/NotesContentProvider.java`
+```java
+public class NotesContentProvider extends ContentProvider {
+    
+    private static final String AUTHORITY = "pl.edu.pk.securenotepad.provider";
+    private static final Uri CONTENT_URI = Uri.parse("content://" + AUTHORITY + "/notes");
+    
+    // Cache dla pending requests (oczekujących na biometrię)
+    private Map<String, PendingRequest> pendingRequests = new ConcurrentHashMap<>();
+    
+    @Override
+    public Cursor query(Uri uri, String[] projection, String selection,
+                       String[] selectionArgs, String sortOrder) {
+        // Sprawdź permission
+        if (!hasPermission()) {
+            throw new SecurityException("Missing permission: pl.edu.pk.securenotepad.READ_NOTES");
+        }
+        
+        // Wymóg biometrii - deleguj do BiometricAuthManager
+        String requestId = UUID.randomUUID().toString();
+        CompletableFuture<Cursor> future = new CompletableFuture<>();
+        
+        // Zapisz pending request
+        pendingRequests.put(requestId, new PendingRequest(future, getCallingPackage()));
+        
+        // Trigger biometric prompt (przez broadcast do MainActivity)
+        triggerBiometricAuth(requestId, "query");
+        
+        try {
+            // Czekaj na wynik biometrii (z timeoutem 30s)
+            return future.get(30, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            throw new SecurityException("Biometric authentication timeout");
+        } catch (Exception e) {
+            throw new SecurityException("Biometric authentication failed");
+        }
+    }
+    
+    // Po sukcesie biometrii - wywołane przez BiometricAuthManager
+    public void onBiometricSuccess(String requestId) {
+        PendingRequest request = pendingRequests.remove(requestId);
+        if (request != null) {
+            // Wykonaj faktyczne query
+            Cursor cursor = performQuery();
+            request.future.complete(cursor);
+            
+            // Log dostępu
+            logAccess(request.callingPackage, "query", true);
+        }
+    }
+    
+    private boolean hasPermission() {
+        return getContext().checkCallingPermission(
+            "pl.edu.pk.securenotepad.READ_NOTES"
+        ) == PackageManager.PERMISSION_GRANTED;
+    }
+}
+```
+
+#### Manifest:
+```xml
+<!-- Custom permission -->
+<permission
+    android:name="pl.edu.pk.securenotepad.READ_NOTES"
+    android:label="Read encrypted notes"
+    android:description="Allows reading encrypted notes (requires biometric auth)"
+    android:protectionLevel="dangerous" />
+
+<!-- Content Provider -->
+<provider
+    android:name=".provider.NotesContentProvider"
+    android:authorities="pl.edu.pk.securenotepad.provider"
+    android:exported="true"
+    android:permission="pl.edu.pk.securenotepad.READ_NOTES"
+    android:readPermission="pl.edu.pk.securenotepad.READ_NOTES" />
+```
+
+---
+
+### [TODO] T-7.2: Biometric Auth Manager dla Content Provider
+
+**Opis:** Manager koordynujący autoryzację biometryczną dla external requests.
+
+**Problem:** Content Provider działa w tle (brak UI), więc nie może bezpośrednio pokazać BiometricPrompt.
+
+**Rozwiązanie:** 
+1. Content Provider wysyła broadcast do MainActivity
+2. MainActivity pokazuje BiometricPrompt
+3. Po sukcesie - callback do Content Provider
+4. Content Provider zwraca dane
+
+#### Plik: `provider/BiometricAuthManager.java`
+```java
+public class BiometricAuthManager {
+    
+    private static final String ACTION_REQUEST_BIOMETRIC = "pl.edu.pk.securenotepad.REQUEST_BIOMETRIC";
+    private static final String ACTION_BIOMETRIC_RESULT = "pl.edu.pk.securenotepad.BIOMETRIC_RESULT";
+    
+    // Broadcast do MainActivity - poproś o biometrię
+    public void requestBiometric(Context context, String requestId, String operation) {
+        Intent intent = new Intent(ACTION_REQUEST_BIOMETRIC);
+        intent.putExtra("requestId", requestId);
+        intent.putExtra("operation", operation);
+        intent.putExtra("callingPackage", getCallingPackage(context));
+        context.sendBroadcast(intent);
+    }
+    
+    // Callback po biometrii - wywoła Content Provider
+    public void onBiometricResult(String requestId, boolean success) {
+        if (success) {
+            NotesContentProvider.getInstance().onBiometricSuccess(requestId);
+        } else {
+            NotesContentProvider.getInstance().onBiometricFailure(requestId);
+        }
+    }
+}
+```
+
+#### MainActivity - obsługa broadcast:
+```java
+private BroadcastReceiver biometricRequestReceiver = new BroadcastReceiver() {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        String requestId = intent.getStringExtra("requestId");
+        String operation = intent.getStringExtra("operation");
+        String callingPackage = intent.getStringExtra("callingPackage");
+        
+        // Pokaż dialog z info o aplikacji proszącej o dostęp
+        showExternalAccessDialog(callingPackage, operation, requestId);
+    }
+};
+
+private void showExternalAccessDialog(String packageName, String operation, String requestId) {
+    String message = "Aplikacja " + packageName + " prosi o dostęp do notatek.\n\n" +
+                     "Operacja: " + operation + "\n\n" +
+                     "Autoryzuj biometrycznie aby kontynuować.";
+    
+    new MaterialAlertDialogBuilder(this)
+        .setTitle("Zewnętrzny dostęp do danych")
+        .setMessage(message)
+        .setPositiveButton("Autoryzuj", (dialog, which) -> {
+            // Pokaż BiometricPrompt
+            showBiometricForExternalAccess(requestId);
+        })
+        .setNegativeButton("Odmów", (dialog, which) -> {
+            // Wyślij failure
+            BiometricAuthManager.getInstance().onBiometricResult(requestId, false);
+        })
+        .show();
+}
+```
+
+---
+
+### [TODO] T-7.3: Access Control & Logging
+
+**Opis:** System kontroli dostępu i logowania zewnętrznych zapytań.
+
+#### Plik: `provider/AccessLog.java`
+```java
+public class AccessLog {
+    
+    private SQLiteDatabase db;
+    
+    // Tabela: access_log
+    // id, timestamp, package_name, operation, success, note_id
+    
+    public void logAccess(String packageName, String operation, boolean success, String noteId) {
+        ContentValues values = new ContentValues();
+        values.put("timestamp", System.currentTimeMillis());
+        values.put("package_name", packageName);
+        values.put("operation", operation);
+        values.put("success", success ? 1 : 0);
+        values.put("note_id", noteId);
+        
+        db.insert("access_log", null, values);
+    }
+    
+    public List<AccessLogEntry> getRecentAccess(int limit) {
+        // Zwróć ostatnie N wpisów
+    }
+}
+```
+
+#### UI: Access Log Activity
+- Lista ostatnich dostępów
+- Filter po aplikacji/operacji
+- Opcja revoke access dla aplikacji
+
+---
+
+### [TODO] T-7.4: Client Example App (Demo)
+
+**Opis:** Prosta aplikacja demo pokazująca jak korzystać z Content Provider.
+
+#### Example Client:
+```java
+// AndroidManifest.xml
+<uses-permission android:name="pl.edu.pk.securenotepad.READ_NOTES" />
+
+// MainActivity.java
+public class ClientActivity extends AppCompatActivity {
+    
+    private void queryNotes() {
+        Uri uri = Uri.parse("content://pl.edu.pk.securenotepad.provider/notes");
+        
+        ContentResolver resolver = getContentResolver();
+        Cursor cursor = resolver.query(uri, null, null, null, null);
+        
+        if (cursor != null) {
+            while (cursor.moveToNext()) {
+                String title = cursor.getString(cursor.getColumnIndex("title"));
+                String content = cursor.getString(cursor.getColumnIndex("content"));
+                // Use data...
+            }
+            cursor.close();
+        }
+    }
+}
+```
+
+**Demo scenario:**
+1. Client app wywołuje query
+2. SecureNotepad wyskakuje z dialogiem biometrii
+3. Użytkownik autoryzuje
+4. Client dostaje zaszyfrowane dane (lub odszyfrowane - do decyzji)
+
+---
+
+### [TODO] T-7.5: Dokumentacja & Testy
+
+**Akcja:**
+- API documentation dla developers (jak używać Content Provider)
+- README.md dla client apps
+- Testy jednostkowe Content Provider
+- Testy integracyjne z mock client app
+- Security audit - sprawdź czy nie ma luk
+
+**Definition of Done dla Sprint 7:**
+- ✅ Content Provider działa i jest exported
+- ✅ Każde zapytanie wymaga biometrii
+- ✅ Logging wszystkich dostępów
+- ✅ UI dla przeglądu logów i revoke access
+- ✅ Demo client app pokazuje użycie
+- ✅ Permission system działa poprawnie
+- ✅ Dokumentacja dla developers
+- ✅ Testy przechodzą (unit + integration)
+
+**Szacowany czas:** 3-4h (5 zadań)
+
+**Priorytet:** Średni (zaawansowana funkcjonalność, ciekawa z punktu widzenia projektu)
+
+**Uwagi bezpieczeństwa:**
+- Content Provider może zwracać **odszyfrowane** dane (bo i tak wymaga biometrii)
+- **LUB** zaszyfrowane z osobnym kluczem dla każdej aplikacji (bardziej secure)
+- Rate limiting - max 10 zapytań/minutę per aplikacja (防止 brute force)
+- Revokable tokens - użytkownik może cofnąć dostęp w każdej chwili
+
+**Alternatywne rozwiązania (zamiast Content Provider):**
+1. **Bound Service** - aplikacje bindują się do serwisu
+2. **AIDL Interface** - IPC przez AIDL
+3. **Intent-based** - startActivityForResult z biometrią
+4. **REST API** (localhost) - HTTP server w aplikacji
+
+**Rekomendacja:** Content Provider - najbardziej "Android way" i najłatwiejszy dla client apps.
+
+---
+
 ## 🔧 Backlog Items (Nieprzypisane do Sprintu)
 
 ### [IDEA] Współdzielenie notatek (Sharing)
