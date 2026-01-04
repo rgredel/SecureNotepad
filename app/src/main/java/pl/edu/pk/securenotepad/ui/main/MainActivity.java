@@ -26,6 +26,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 import pl.edu.pk.securenotepad.R;
+import pl.edu.pk.securenotepad.security.SecurityCheckResult;
+import pl.edu.pk.securenotepad.security.SecurityChecker;
 import pl.edu.pk.securenotepad.ui.util.BiometricHelper;
 import pl.edu.pk.securenotepad.ui.util.PasswordDialog;
 
@@ -51,6 +53,9 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Security check PRZED setContentView - wykryj root/frida
+        performSecurityCheck();
 
         // Włączenie FLAG_SECURE - zapobiega screenshotom, nagrywaniu ekranu
         // i ukrywa zawartość w Android Recents (lista ostatnio używanych aplikacji)
@@ -241,6 +246,36 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         );
+    }
+
+    /**
+     * Wykonuje sprawdzenie bezpieczeństwa urządzenia (root, frida detection).
+     * Jeśli wykryto zagrożenia - wyświetla ostrzeżenie.
+     * Spełnia wymóg Sprint 5 z dokumentacji projektu.
+     */
+    private void performSecurityCheck() {
+        SecurityCheckResult result = SecurityChecker.performSecurityCheck(this);
+        if (result.isUnsafe()) {
+            showSecurityWarningDialog(result);
+        }
+    }
+
+    /**
+     * Wyświetla dialog z ostrzeżeniem bezpieczeństwa.
+     * Format: "Twoje urządzenie nie jest bezpieczne bo: ..."
+     */
+    private void showSecurityWarningDialog(SecurityCheckResult result) {
+        String message = "Twoje urządzenie nie jest bezpieczne bo:\n\n";
+        message += result.getThreatsAsString();
+        message += "\n\nAplikacja może działać niestabilnie lub być podatna na ataki.";
+        message += "\n\nKontynuujesz na własne ryzyko.";
+
+        new MaterialAlertDialogBuilder(this)
+            .setTitle("⚠️ Ostrzeżenie bezpieczeństwa")
+            .setMessage(message)
+            .setPositiveButton("Rozumiem ryzyko", null)
+            .setCancelable(false)
+            .show();
     }
 
     @Override

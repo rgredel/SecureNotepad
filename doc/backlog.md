@@ -622,13 +622,372 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 
 ---
 
-## 🕵️ Sprint 5: Hardening (NDK)
+## 🕵️ Sprint 5: Hardening (Ochrona przed Inżynierią Wsteczną)
 
-### [TODO] T-5.1: Moduł NDK
-**Akcja:** Utworzenie `cpp/native-lib.cpp`, konfiguracja `CMakeLists.txt`.
+**Cel:** Aplikacja broni się przed inżynierią wsteczną, reverse engineering i analizą na zroot'owanych urządzeniach.
 
-### [TODO] T-5.2: Integracja JNI
-**Akcja:** Metoda `native String stringFromJNI()` w Javie.
+**Wymagania z dokumentacji projektu:**
+1. Program wykrywa że urządzenie jest zroot'owane lub działa frida-server w tle
+2. Wyświetla komunikat: "Twoje urządzenie nie jest bezpieczne bo..."
+3. Dodatkowy algorytm szyfrujący w C++ (Android NDK) - kod maszynowy zamiast bajtowego
+4. Funkcja w C++ robi XOR (lub inny prosty algorytm) przed głównym szyfrowaniem AES
+
+### [TODO] T-5.1: Root & Frida Detection
+
+**Opis:** Wykrywanie zroot'owanych urządzeń i narzędzi do reverse engineering (frida-server).
+
+**User Story:**
+*   **Jako** deweloper dbający o bezpieczeństwo
+*   **Chcę** wykrywać niebezpieczne środowiska (root, frida)
+*   **Aby** ostrzec użytkownika i utrudnić analizę aplikacji
+
+**Kryteria akceptacji:**
+1. Wykrywa root access (su binary, Magisk, SuperSU)
+2. Wykrywa frida-server działający w tle
+3. Wyświetla AlertDialog z ostrzeżeniem i szczegółami
+4. Użytkownik może kontynuować na własne ryzyko (tylko ostrzeżenie, nie blokada)
+5. Sprawdzanie przy starcie aplikacji (onCreate)
+
+**Implementacja:**
+
+#### Plik: `security/RootDetection.java`
+**Metody detekcji root:**
+- `checkRootMethod1()` - szuka plików su binary: `/system/bin/su`, `/system/xbin/su`, `/sbin/su`
+- `checkRootMethod2()` - szuka aplikacji root: `eu.chainfire.supersu`, `com.noshufou.android.su`, `com.topjohnwu.magisk`
+- `checkRootMethod3()` - sprawdza czy `Runtime.exec("su")` działa
+- `checkBuildTags()` - sprawdza Build.TAGS zawiera "test-keys"
+- `isRooted()` - łączy wszystkie metody (OR logic)
+
+**Metody detekcji Frida:**
+- `checkFridaRunning()` - szuka procesu frida-server:
+  * Skanuje `/proc/` katalog
+  * Szuka plików: `frida-server`, `frida-agent`, `re.frida.server`
+  * Sprawdza porty sieciowe (27042, 27043 - default frida ports)
+- `checkFridaLibraries()` - sprawdza załadowane biblioteki w `/proc/self/maps`:
+  * Szuka `frida-gadget.so`, `frida-agent.so`
+
+#### Plik: `security/SecurityChecker.java`
+**Singleton helper class:**
+```java
+public class SecurityChecker {
+    public static SecurityCheckResult performSecurityCheck(Context context) {
+        boolean isRooted = RootDetection.isRooted();
+        boolean isFridaDetected = RootDetection.checkFridaRunning();
+        List<String> threats = new ArrayList<>();
+        
+        if (isRooted) threats.add("Urządzenie jest zroot'owane");
+        if (isFridaDetected) threats.add("Wykryto frida-server");
+        
+        return new SecurityCheckResult(isRooted || isFridaDetected, threats);
+    }
+}
+```
+
+#### Integracja w MainActivity:
+```java
+@Override
+protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    
+    // Security check PRZED setContentView
+    performSecurityCheck();
+    
+    // ... reszta kodu
+}
+
+private void performSecurityCheck() {
+    SecurityCheckResult result = SecurityChecker.performSecurityCheck(this);
+    if (result.isUnsafe()) {
+        showSecurityWarningDialog(result.getThreats());
+    }
+}
+
+private void showSecurityWarningDialog(List<String> threats) {
+    String message = "Twoje urządzenie nie jest bezpieczne bo:\n\n";
+    for (String threat : threats) {
+        message += "• " + threat + "\n";
+    }
+    message += "\nAplikacja może działać niestabilnie.";
+    
+    new MaterialAlertDialogBuilder(this)
+        .setTitle("⚠️ Ostrzeżenie bezpieczeństwa")
+        .setMessage(message)
+        .setPositiveButton("Rozumiem ryzyko", null)
+        .setCancelable(false)
+        .show();
+}
+```
+
+**Testy:**
+- `RootDetectionTest` - unit testy dla każdej metody detekcji
+- Manual testing: Testowanie na zroot'owanym urządzeniu/emulatorze
+- Frida test: Uruchomić frida-server i sprawdzić detekcję
+
+---
+
+### [TODO] T-5.2: NDK Module - Native Encryption Layer
+
+**Opis:** Dodatkowa warstwa szyfrowania w C++ (Android NDK). Kod maszynowy zamiast bajtowego - utrudnia reverse engineering.
+
+**User Story:**
+*   **Jako** deweloper
+*   **Chcę** dodatkową warstwę szyfrowania w kodzie natywnym (C++)
+*   **Aby** utrudnić analizę i dekompilację algorytmów
+
+**Kryteria akceptacji:**
+1. Funkcja w C++ wykonuje XOR encryption na danych przed/po AES
+2. Klucz XOR generowany dynamicznie (nie hardcoded)
+3. JNI bridge między Java a C++
+4. Integracja z CryptoManager
+5. Nie pogarsza wydajności (<5% overhead)
+
+**Implementacja:**
+
+#### Struktura plików NDK:
+```
+app/
+├── src/main/
+│   ├── cpp/
+│   │   ├── native-crypto.cpp     # Implementacja XOR
+│   │   ├── native-crypto.h       # Header
+│   │   └── CMakeLists.txt        # Build config
+│   └── java/
+│       └── .../data/crypto/
+│           └── NativeCrypto.java # JNI wrapper
+```
+
+#### Plik: `app/src/main/cpp/native-crypto.cpp`
+```cpp
+#include <jni.h>
+#include <string>
+#include <cstdint>
+#include <cstring>
+
+// XOR encryption - prosty ale skuteczny dla dodatkowej warstwy
+// Key generowany dynamicznie z timestamp i device info
+void xor_encrypt_decrypt(uint8_t* data, size_t length, const uint8_t* key, size_t key_length) {
+    for (size_t i = 0; i < length; i++) {
+        data[i] ^= key[i % key_length];
+    }
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_pl_edu_pk_securenotepad_data_crypto_NativeCrypto_xorEncrypt(
+    JNIEnv* env,
+    jobject /* this */,
+    jbyteArray data,
+    jbyteArray key) {
+    
+    // Get data bytes
+    jsize data_length = env->GetArrayLength(data);
+    jbyte* data_bytes = env->GetByteArrayElements(data, nullptr);
+    
+    // Get key bytes
+    jsize key_length = env->GetArrayLength(key);
+    jbyte* key_bytes = env->GetByteArrayElements(key, nullptr);
+    
+    // Create output array
+    jbyteArray result = env->NewByteArray(data_length);
+    jbyte* result_bytes = env->GetByteArrayElements(result, nullptr);
+    
+    // Copy data to result
+    memcpy(result_bytes, data_bytes, data_length);
+    
+    // Perform XOR encryption (in-place)
+    xor_encrypt_decrypt(
+        reinterpret_cast<uint8_t*>(result_bytes),
+        data_length,
+        reinterpret_cast<const uint8_t*>(key_bytes),
+        key_length
+    );
+    
+    // Release arrays
+    env->ReleaseByteArrayElements(data, data_bytes, 0);
+    env->ReleaseByteArrayElements(key, key_bytes, 0);
+    env->ReleaseByteArrayElements(result, result_bytes, 0);
+    
+    return result;
+}
+
+// XOR jest symetryczny - ta sama funkcja dla decrypt
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_pl_edu_pk_securenotepad_data_crypto_NativeCrypto_xorDecrypt(
+    JNIEnv* env,
+    jobject /* this */,
+    jbyteArray data,
+    jbyteArray key) {
+    
+    // XOR decrypt = XOR encrypt (symetryczny)
+    return Java_pl_edu_pk_securenotepad_data_crypto_NativeCrypto_xorEncrypt(env, nullptr, data, key);
+}
+
+// Generowanie klucza XOR z device-specific data
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_pl_edu_pk_securenotepad_data_crypto_NativeCrypto_generateXorKey(
+    JNIEnv* env,
+    jobject /* this */,
+    jstring deviceId,
+    jlong timestamp) {
+    
+    // Konwersja String → char*
+    const char* device_id = env->GetStringUTFChars(deviceId, nullptr);
+    
+    // Generuj 32-bajtowy klucz z device ID i timestamp
+    uint8_t key[32];
+    for (int i = 0; i < 32; i++) {
+        // Kombinacja device ID, timestamp i pozycji
+        key[i] = (uint8_t)((device_id[i % strlen(device_id)] ^ (timestamp >> (i * 8))) & 0xFF);
+    }
+    
+    // Zwolnij string
+    env->ReleaseStringUTFChars(deviceId, device_id);
+    
+    // Zwróć jako jbyteArray
+    jbyteArray result = env->NewByteArray(32);
+    env->SetByteArrayRegion(result, 0, 32, reinterpret_cast<const jbyte*>(key));
+    
+    return result;
+}
+```
+
+#### Plik: `app/src/main/cpp/CMakeLists.txt`
+```cmake
+cmake_minimum_required(VERSION 3.22.1)
+
+project("securenotepad")
+
+add_library(
+    native-crypto
+    SHARED
+    native-crypto.cpp
+)
+
+find_library(
+    log-lib
+    log
+)
+
+target_link_libraries(
+    native-crypto
+    ${log-lib}
+)
+```
+
+#### Plik: `app/build.gradle` - dodaj NDK config:
+```groovy
+android {
+    // ...existing code...
+    
+    defaultConfig {
+        // ...existing code...
+        
+        externalNativeBuild {
+            cmake {
+                cppFlags "-std=c++17"
+            }
+        }
+        
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'
+        }
+    }
+    
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            version "3.22.1"
+        }
+    }
+}
+```
+
+#### Plik: `data/crypto/NativeCrypto.java` - JNI Wrapper:
+```java
+public class NativeCrypto {
+    
+    static {
+        System.loadLibrary("native-crypto");
+    }
+    
+    // Native methods
+    public native byte[] xorEncrypt(byte[] data, byte[] key);
+    public native byte[] xorDecrypt(byte[] data, byte[] key);
+    public native byte[] generateXorKey(String deviceId, long timestamp);
+    
+    // Helper: Get device ID
+    private String getDeviceId(Context context) {
+        return Settings.Secure.getString(
+            context.getContentResolver(),
+            Settings.Secure.ANDROID_ID
+        );
+    }
+    
+    // High-level API
+    public byte[] encryptWithNativeLayer(Context context, byte[] data) {
+        String deviceId = getDeviceId(context);
+        long timestamp = System.currentTimeMillis();
+        byte[] xorKey = generateXorKey(deviceId, timestamp);
+        return xorEncrypt(data, xorKey);
+    }
+    
+    public byte[] decryptWithNativeLayer(Context context, byte[] data) {
+        String deviceId = getDeviceId(context);
+        long timestamp = System.currentTimeMillis();
+        byte[] xorKey = generateXorKey(deviceId, timestamp);
+        return xorDecrypt(data, xorKey);
+    }
+}
+```
+
+#### Integracja z CryptoManager:
+```java
+// W CryptoManager.encrypt():
+public void encrypt(InputStream inputStream, OutputStream outputStream) {
+    // ...existing code...
+    
+    // PRZED AES encryption - dodaj native XOR layer
+    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+    // Read input to buffer...
+    byte[] plainData = buffer.toByteArray();
+    
+    // Native encryption (XOR)
+    NativeCrypto nativeCrypto = new NativeCrypto();
+    byte[] xorEncrypted = nativeCrypto.encryptWithNativeLayer(context, plainData);
+    
+    // Teraz AES encryption na xorEncrypted data
+    // ...
+}
+```
+
+**Testy:**
+- `NativeCryptoTest` - JNI tests (round-trip XOR)
+- Performance test - porównaj z/bez native layer
+- Integration test - pełny flow: plain → XOR → AES → decrypt
+
+---
+
+### [TODO] T-5.3: Integracja i Testy Hardening
+
+**Akcja:**
+- Testy root detection na zroot'owanym emulatorze
+- Testy frida detection z działającym frida-server
+- Performance benchmark native encryption
+- UI test: Sprawdź dialog bezpieczeństwa
+- Dokumentacja: Aktualizuj `kontekst_techniczny.md`
+
+**Definition of Done dla Sprint 5:**
+- ✅ Aplikacja wykrywa root access
+- ✅ Aplikacja wykrywa frida-server
+- ✅ Wyświetla ostrzeżenie użytkownikowi
+- ✅ Native encryption layer działa (C++ XOR + Java AES)
+- ✅ Kod natywny skompilowany do kodu maszynowego (.so files)
+- ✅ Testy przechodzą (unit + integration)
+- ✅ Performance overhead < 5%
+- ✅ Dokumentacja zaktualizowana
+
+**Szacowany czas:** 2-3h (3 zadania)
+
+**Priorytet:** Wysoki (wymogi bezpieczeństwa z dokumentacji projektu)
 
 ---
 
