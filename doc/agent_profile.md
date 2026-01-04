@@ -26,7 +26,7 @@ Każde zadanie (Ticket) realizuj w pętli:
 3.  **Implementacja:** Kod zgodny z Clean Code (patrz dokumentacja).
 4.  **Weryfikacja:** Napisz test jednostkowy udowadniający, że kod działa.
 5.  **Dokumentacja:** Zaktualizuj pliki w `doc/`.
-6.  **Git:** Zastosuj `doc/standardy_git.md` (Branch -> Squash -> Merge).
+6.  **Git:** Zastosuj `doc/standardy_git.md` (Branch -> Commit -> Merge).
 
 ## 3. Komunikacja
 *   Jeśli napotkasz blokadę (np. brak pliku, błąd kompilacji, którego nie umiesz naprawić w 2-3 próbach) -> **Zgłoś to użytkownikowi**. Nie kręć się w kółko.

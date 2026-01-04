@@ -29,6 +29,8 @@ Implementacja fundamentalnych funkcji zapisu i szyfrowania zgodnie z podejściem
     - Generowanie klucza AES (256-bit) w `AndroidKeyStore`.
     - Metody `encrypt(bytes): byte[]` oraz `decrypt(bytes): byte[]`.
     - Obsługa wyjątków kryptograficznych.
+    - Implementacja PBE (Password Based Encryption) dla eksportu.
+    - Metoda `deleteKey()` do czyszczenia danych.
 - **FileHelper:** Klasa narzędziowa do operacji na plikach (odczyt/zapis bajtów w `filesDir`).
 - **NoteRepository:** Klasa łącząca `CryptoManager` i `FileHelper`.
     - Metoda `saveNote(String text)`: Szyfruje tekst i zapisuje do pliku.

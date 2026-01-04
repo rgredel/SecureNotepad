@@ -28,6 +28,32 @@ Dokument zawiera listę przypadków testowych do manualnej weryfikacji aplikacji
 2. Kliknij **"Zapisz"** i zrestartuj aplikację.
 3. **Oczekiwany rezultat:** Tekst wyświetla się poprawnie, bez "krzaczków".
 
+### TC-3.0-4: Eksport Danych (Szyfrowany)
+1. Wpisz tekst: `Tajne dane do eksportu`.
+2. Wybierz opcję **"Eksportuj"** z menu.
+3. W monicie o hasło wpisz: `1234`.
+4. Zatwierdź.
+5. **Oczekiwany rezultat:** Pojawia się systemowe okno wyboru lokalizacji zapisu (lub automatyczny zapis) i komunikat "Wyeksportowano pomyślnie". Utworzony plik (np. `backup.enc`) znajduje się w pamięci telefonu.
+
+### TC-3.0-5: Import Danych (Poprawne Hasło)
+1. Wyczyść dane aplikacji (lub użyj TC-3.0-2).
+2. Wybierz opcję **"Importuj"**.
+3. Wskaż plik utworzony w kroku TC-3.0-4.
+4. Wpisz poprawne hasło: `1234`.
+5. **Oczekiwany rezultat:** Aplikacja wczytuje i wyświetla tekst: `Tajne dane do eksportu`.
+
+### TC-3.0-6: Import Danych (Błędne Hasło)
+1. Wybierz opcję **"Importuj"** i wskaż plik.
+2. Wpisz błędne hasło: `5555`.
+3. **Oczekiwany rezultat:** Komunikat o błędzie (np. "Niepoprawne hasło") i brak wczytania danych.
+
+### TC-3.0-7: Weryfikacja ProGuard (Release Build)
+1. Zainstaluj wersję `release` aplikacji (podpisaną).
+2. Uruchom aplikację i wykonaj podstawowe operacje.
+3. Sprawdź rozmiar pliku APK (powinien być mniejszy niż `debug`).
+4. (Opcjonalnie) Sprawdź logi (`logcat`) pod kątem zaciemnionych nazw klas (np. `a.b.c`).
+5. **Oczekiwany rezultat:** Aplikacja działa stabilnie, nie crashuje się przy starcie (co zdarza się przy błędnej konfiguracji ProGuard).
+
 ---
 
 ## 🔵 Ocena 3.5 (Biometria)
