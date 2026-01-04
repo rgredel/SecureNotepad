@@ -1201,14 +1201,26 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 - Metadane (tytuł) zachowane w eksporcie
 - Hasło wymagane przy eksporcie/imporcie (PBKDF2)
 
-### [TODO] T-7.2: Opcja "Udostępnij notatkę" w MainActivity
+### [DONE] T-7.2: Opcja "Udostępnij notatkę" w MainActivity
 
 **Opis:** Udostępnianie treści notatki przez Android Share Sheet.
 
-**Akcja:**
-- Menu item "Udostępnij"
-- Intent.ACTION_SEND z TYPE_TEXT_PLAIN
-- Treść notatki jako plaintext (niezaszyfrowana)
+**Implementacja:**
+- ✅ Dodano menu item "Udostępnij" (menu_share) do main_menu.xml
+- ✅ Ikona share z showAsAction="ifRoom" (widoczna na toolbar)
+- ✅ Metoda `MainActivity.shareNote()` - obsługa udostępniania
+- ✅ Intent.ACTION_SEND z TYPE_TEXT_PLAIN
+- ✅ Auto-generowanie tytułu z pierwszej linii (max 50 znaków)
+- ✅ Intent.EXTRA_SUBJECT - tytuł notatki
+- ✅ Intent.EXTRA_TEXT - pełna treść notatki
+- ✅ Intent.createChooser() - wybór aplikacji do udostępnienia
+
+**Funkcjonalność:**
+- Użytkownik klika ikonę "Udostępnij" w toolbar
+- System pokazuje listę aplikacji (SMS, Email, WhatsApp, etc.)
+- Notatka udostępniana jako plaintext (niezaszyfrowana)
+- Tytuł i treść przekazywane do wybranej aplikacji
+- Walidacja - pusta notatka nie może być udostępniona
 - Tytuł jako subject
 
 ### [TODO] T-7.3: Auto-save w MainActivity
