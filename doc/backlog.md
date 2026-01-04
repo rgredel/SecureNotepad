@@ -1175,7 +1175,7 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 
 **Cel:** Dokończenie funkcjonalności wielonotatkowych: dodanie UI dla eksportu/importu danych i menu opcji w MainActivity.
 
-### [TODO] T-7.1: UI dla Eksportu/Importu w MainActivity
+### [DONE] T-7.1: UI dla Eksportu/Importu w MainActivity
 
 **Opis:** Dodanie opcji menu w MainActivity do eksportu/importu KONKRETNEJ notatki.
 
@@ -1184,12 +1184,22 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 *   **Chcę** móc wyeksportować/zaimportować tę konkretną notatkę
 *   **Aby** przenieść ją na inne urządzenie lub utworzyć backup
 
-**Akcja:**
-- MainActivity menu: "Eksportuj tę notatkę", "Importuj z pliku"
-- Eksport konkretnej notatki (currentNoteId)
-- Import tworzy NOWĄ notatkę (nie nadpisuje aktualnej)
-- Dialogi hasła (PasswordDialog już istnieje)
-- File pickers (ActivityResultLauncher już istnieje)
+**Implementacja:**
+- ✅ `NoteRepository.exportNote(noteId, password, file)` - eksport konkretnej notatki
+- ✅ `NoteRepository.importNote(password, file)` - import tworzy NOWĄ notatkę i zwraca jej ID
+- ✅ `MainViewModel.exportNote()` - zaktualizowane do używania currentNoteId
+- ✅ `MainViewModel.importNote()` - import tworzy nową notatkę i przełącza się na nią
+- ✅ `MainViewModel.noteExists()` - sprawdza czy currentNoteId istnieje
+- ✅ Format eksportu: `title\n---\ncontent` (z metadanymi)
+- ✅ MainActivity menu już ma UI dla eksportu/importu (z poprzedniej implementacji)
+- ✅ PasswordDialog i File pickers działają
+- ✅ Build i testy przechodzą (48 tests)
+
+**Funkcjonalność:**
+- Eksport konkretnej notatki z menu MainActivity
+- Import tworzy nową notatkę (nie nadpisuje aktualnej)
+- Metadane (tytuł) zachowane w eksporcie
+- Hasło wymagane przy eksporcie/imporcie (PBKDF2)
 
 ### [TODO] T-7.2: Opcja "Udostępnij notatkę" w MainActivity
 
