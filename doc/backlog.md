@@ -581,3 +581,237 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 
 ### [TODO] T-5.2: Integracja JNI
 **Akcja:** Metoda `native String stringFromJNI()` w Javie.
+
+---
+
+## 📝 Sprint 6: Multi-Note Support (Lista Notatek)
+
+**Cel:** Refaktoryzacja aplikacji z single-note na multi-note architecture. Użytkownik może tworzyć, przeglądać, edytować i usuwać wiele notatek.
+
+### User Story: Obsługa Wielu Notatek
+*   **Jako** użytkownik
+*   **Chcę** móc tworzyć i zarządzać wieloma notatkami (z tytułami i timestampami)
+*   **Aby** organizować różne informacje w osobnych notatkach
+
+**Kryteria akceptacji:**
+1. **Lista notatek** - ekran główny pokazuje wszystkie notatki (RecyclerView)
+2. **Tworzenie notatki** - FAB/przycisk "+" tworzy nową notatkę
+3. **Edycja notatki** - kliknięcie notatki otwiera ekran edycji
+4. **Tytuł i timestamp** - każda notatka ma tytuł (auto z pierwszej linii) i datę utworzenia/modyfikacji
+5. **Usuwanie notatki** - swipe-to-delete lub menu kontekstowe
+6. **Szyfrowanie** - każda notatka zaszyfrowana osobno (AES-256-GCM)
+7. **Eksport/Import** - działa z pojedynczymi notatkami
+8. **Migracja danych** - obecna single-note staje się pierwszą notatką na liście
+
+### [TODO] T-6.1: Analiza Architektury i UX Design
+
+**Opis:** Przeanalizuj architekturę i zaprojektuj UX dla multi-note.
+
+**Akcja:**
+1. **Architektura danych:**
+   - Model: `NoteData` rozszerzony o `id` (UUID), `title`, `createdAt`, `updatedAt`
+   - Storage: Katalog `notes/` z plikami `{uuid}.enc` dla każdej notatki
+   - Metadane: JSON file `notes_metadata.json` z listą notatek (id, title, timestamps)
+   - **LUB** SQLite database z tabelą notes (id, title, createdAt, updatedAt, encryptedFilePath)
+
+2. **UI Flow:**
+   - `NoteListActivity` - lista notatek (RecyclerView)
+   - `NoteDetailActivity` - edycja pojedynczej notatki (obecny MainActivity)
+   - Navigation: Lista → Detail → powrót do listy
+
+3. **Decyzje techniczne:**
+   - JSON vs SQLite? (Rekomendacja: SQLite dla łatwiejszego query/sort)
+   - Single Activity vs Multi-Activity? (Rekomendacja: Multi-Activity dla prostoty)
+   - Zachowanie obecnego `encrypted_note.dat`? (Rekomendacja: Migracja do nowego formatu)
+
+4. **Dokumentacja:**
+   - Diagram architektury (ASCII art lub Markdown table)
+   - User flow diagram
+   - Aktualizacja `kontekst_techniczny.md`
+
+### [TODO] T-6.2: Rozszerzenie Modelu NoteData
+
+**Opis:** Dodaj pola id, title, timestamps do NoteData.
+
+**Plik:** `data/model/NoteData.java`
+
+**Akcja:**
+- Dodaj pola:
+  * `String id` - UUID (unikalny identyfikator)
+  * `String title` - tytuł notatki (max 50 znaków, auto z pierwszej linii content)
+  * `long createdAt` - timestamp utworzenia (milisekundy)
+  * `long updatedAt` - timestamp ostatniej modyfikacji
+  * `String content` - treść notatki (już istnieje)
+- Konstruktory:
+  * Domyślny (generuje UUID, ustawia timestamps)
+  * Pełny (dla deserializacji)
+- Metoda `generateTitleFromContent()` - bierze pierwszą linię (max 50 znaków)
+- Metoda `updateTimestamp()` - aktualizuje `updatedAt`
+- JSON serialization/deserialization (Gson lub org.json)
+
+### [TODO] T-6.3: Implementacja NoteDatabase (SQLite)
+
+**Opis:** SQLite database dla metadanych notatek.
+
+**Plik:** `data/database/NoteDatabase.java` (DatabaseHelper pattern)
+
+**Akcja:**
+- Tabela `notes`:
+  * `id TEXT PRIMARY KEY` (UUID)
+  * `title TEXT NOT NULL`
+  * `created_at INTEGER NOT NULL` (timestamp)
+  * `updated_at INTEGER NOT NULL` (timestamp)
+  * `encrypted_file_path TEXT NOT NULL` (ścieżka względna w internal storage)
+- Metody CRUD:
+  * `insert(NoteData)` - dodaje notatkę
+  * `update(NoteData)` - aktualizuje title/timestamp
+  * `delete(String id)` - usuwa notatkę
+  * `getAll()` - zwraca listę wszystkich notatek (sortowane po updatedAt DESC)
+  * `getById(String id)` - zwraca pojedynczą notatkę
+- Version 1 (DATABASE_VERSION = 1)
+- onCreate/onUpgrade dla migracji
+
+### [TODO] T-6.4: Refaktoryzacja NoteRepository
+
+**Opis:** Rozszerzenie NoteRepository o obsługę wielu notatek.
+
+**Plik:** `data/repository/NoteRepository.java`
+
+**Nowe metody:**
+- `List<NoteData> getAllNotes()` - zwraca listę metadanych (z DB)
+- `NoteData getNote(String id)` - wczytuje i odszyfrowuje konkretną notatkę
+- `void saveNote(NoteData note)` - zapisuje/aktualizuje notatkę:
+  * Szyfruje content → zapisuje do `notes/{id}.enc`
+  * Aktualizuje DB (title, timestamp)
+- `void createNote(String initialContent)` - tworzy nową notatkę z UUID
+- `void deleteNote(String id)` - usuwa plik + wpis z DB
+- `void exportNote(String id, char[] password, File file)` - eksport pojedynczej notatki
+- `String importNote(char[] password, File file)` - import → zwraca ID nowej notatki
+
+**Deprecated (zachowane dla kompatybilności):**
+- `saveNote(String text)` - deleguje do saveNote(NoteData) z default note
+- `loadNote()` - wczytuje pierwszą notatkę (migracja ze starého formatu)
+
+### [TODO] T-6.5: Migracja Danych (Single → Multi)
+
+**Opis:** Automatyczna migracja z `encrypted_note.dat` do nowego formatu.
+
+**Plik:** `data/migration/NoteMigration.java`
+
+**Akcja:**
+- Metoda `boolean needsMigration(Context)` - sprawdza czy istnieje `encrypted_note.dat`
+- Metoda `void migrate(Context, NoteRepository)`:
+  1. Wczytaj content z `encrypted_note.dat`
+  2. Utwórz `NoteData` z:
+     * UUID generowane
+     * title: "Moja notatka" (lub z pierwszej linii)
+     * createdAt/updatedAt: aktualna data
+     * content: z encrypted_note.dat
+  3. Zapisz przez `repository.saveNote(noteData)`
+  4. Usuń `encrypted_note.dat`
+  5. Utwórz flag file `migrated_to_v2.flag` (zapobiega ponownej migracji)
+- Wywołaj w `Application.onCreate()` lub przy pierwszym uruchomieniu `NoteListActivity`
+
+### [TODO] T-6.6: UI - NoteListActivity
+
+**Opis:** Ekran główny z listą notatek.
+
+**Plik:** `ui/notelist/NoteListActivity.java`
+
+**Layout:** `activity_note_list.xml`
+- RecyclerView (id: `rv_notes`)
+- FloatingActionButton (id: `fab_add_note`)
+- Empty state view (TextView: "Brak notatek. Kliknij + aby dodać")
+
+**RecyclerView Item:** `item_note.xml`
+- TextView title (bold, 16sp)
+- TextView preview (first 100 chars, gray, 14sp)
+- TextView timestamp (gray, 12sp, bottom-right)
+- Swipe-to-delete (ItemTouchHelper)
+
+**ViewModel:** `NoteListViewModel.java`
+- LiveData<List<NoteData>> - lista notatek
+- Metody: `loadNotes()`, `deleteNote(id)`, `createNote()`
+
+**Akcja:**
+- Wyświetl listę notatek z DB
+- Kliknięcie notatki → Intent do NoteDetailActivity (z note ID)
+- FAB → Tworzy nową pustą notatkę → otwiera NoteDetailActivity
+- Swipe-to-delete → confirmation dialog → usuwa notatkę
+
+### [TODO] T-6.7: UI - NoteDetailActivity (Refaktoryzacja MainActivity)
+
+**Opis:** Zmień MainActivity na NoteDetailActivity (edycja pojedynczej notatki).
+
+**Akcja:**
+- Rename: `MainActivity` → `NoteDetailActivity`
+- Layout: zachowaj `activity_main.xml` (lub rename do `activity_note_detail.xml`)
+- Intent extra: `EXTRA_NOTE_ID` - ID notatki do edycji (null = nowa notatka)
+- Title bar: Pokaż tytuł notatki (auto z pierwszej linii)
+- Auto-save: Zapisuj co X sekund lub przy onPause()
+- Back button: Powrót do NoteListActivity (z refresh)
+- Menu:
+  * Eksportuj tę notatkę
+  * Usuń tę notatkę
+  * Udostępnij (opcjonalnie)
+
+### [TODO] T-6.8: Testy dla Multi-Note
+
+**Akcja:**
+- `NoteDataTest` - rozszerz o nowe pola (id, title, timestamps)
+- `NoteDatabaseTest` - CRUD operations na SQLite
+- `NoteRepositoryTest` - refaktoryzacja testów dla multi-note
+- `NoteMigrationTest` - test migracji z old → new format
+- `NoteListViewModelTest` - unit testy dla ViewModel
+- UI tests (Espresso):
+  * Tworzenie nowej notatki
+  * Edycja istniejącej notatki
+  * Usuwanie notatki (swipe)
+  * Powrót z Detail do List (sprawdź czy lista się odświeża)
+
+### [TODO] T-6.9: Dokumentacja i Finalizacja
+
+**Akcja:**
+- Aktualizuj `kontekst_techniczny.md` - nowa architektura multi-note
+- Aktualizuj `README.md` - opis funkcjonalności
+- Aktualizuj `plan_dzialania.md` - status Sprint 6
+- Aktualizuj `scenariusze_testowe.md` - scenariusze dla multi-note
+- Release notes dla v2.0 (major version - zmiana architektury)
+
+**Definition of Done dla Sprint 6:**
+- ✅ Użytkownik może tworzyć wiele notatek
+- ✅ Lista notatek działa (sortowanie, preview)
+- ✅ Edycja pojedynczej notatki działa
+- ✅ Usuwanie notatek działa (swipe + confirmation)
+- ✅ Eksport/Import działa z pojedynczymi notatkami
+- ✅ Migracja ze starego formatu działa automatycznie
+- ✅ Wszystkie testy przechodzą (unit + UI)
+- ✅ Biometria działa przy odczycie/zapisie każdej notatki
+- ✅ FLAG_SECURE nadal aktywne
+- ✅ Dokumentacja zaktualizowana
+
+**Szacowany czas:** 2-3h (8-9 zadań)
+
+**Priorytet:** Średni (nice-to-have, ale znacząco poprawia UX)
+
+---
+
+## 🔧 Backlog Items (Nieprzypisane do Sprintu)
+
+### [IDEA] Współdzielenie notatek (Sharing)
+- Możliwość eksportu notatki jako plain text (po autoryzacji biometrycznej)
+- Share Intent do innych aplikacji
+
+### [IDEA] Wyszukiwanie w notatkach
+- SearchView w NoteListActivity
+- Full-text search w tytułach i treści (po odszyfrowanou)
+
+### [IDEA] Kategorie/Tagi
+- Możliwość tagowania notatek
+- Filtrowanie po tagach
+
+### [IDEA] Dark mode
+- Automatyczny dark mode (system setting)
+- Toggle w settings
+
+

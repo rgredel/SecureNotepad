@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 import pl.edu.pk.securenotepad.R;
+import pl.edu.pk.securenotepad.ui.util.BiometricHelper;
 import pl.edu.pk.securenotepad.ui.util.PasswordDialog;
 
 /**
@@ -66,11 +67,13 @@ public class MainActivity extends AppCompatActivity {
         setupObservers();
         setupListeners();
         
-        viewModel.loadNote();
+        // Wymóg biometrii przy starcie (odczyt zaszyfrowanych danych)
+        requireBiometricAuthenticationForLoad();
     }
     
     private void initActivityResultLaunchers() {
         // Launcher dla eksportu (CREATE_DOCUMENT)
+        // MIME type: application/octet-stream (ogólny format binarny)
         exportFileLauncher = registerForActivityResult(
             new ActivityResultContracts.CreateDocument("application/octet-stream"),
             uri -> {
@@ -145,10 +148,99 @@ public class MainActivity extends AppCompatActivity {
     private void setupListeners() {
         btnSave.setOnClickListener(v -> {
             String text = etNoteContent.getText().toString();
-            viewModel.saveNote(text);
+            // Wymóg biometrii przed zapisem (szyfrowanie danych)
+            requireBiometricAuthenticationForSave(text);
         });
         
         btnClear.setOnClickListener(v -> viewModel.clearNote());
+    }
+
+    /**
+     * Wymaga uwierzytelnienia biometrycznego przed załadowaniem notatki (odczyt zaszyfrowanych danych).
+     * Spełnia wymóg 3.5 z dokumentacji.
+     */
+    private void requireBiometricAuthenticationForLoad() {
+        if (!BiometricHelper.isBiometricAvailable(this)) {
+            // Biometria niedostępna - załaduj bez autoryzacji (fallback)
+            int status = BiometricHelper.getBiometricStatus(this);
+            String message = BiometricHelper.getBiometricStatusMessage(this, status);
+            Toast.makeText(this, "Biometria niedostępna: " + message + "\nŁadowanie bez autoryzacji.",
+                          Toast.LENGTH_LONG).show();
+            viewModel.loadNote();
+            return;
+        }
+
+        BiometricHelper.showBiometricPrompt(
+            this,
+            "Uwierzytelnienie wymagane",
+            "Potwierdź swoją tożsamość aby odczytać notatkę",
+            "Użyj odcisku palca lub innej metody biometrycznej",
+            "Anuluj",
+            new BiometricHelper.BiometricCallback() {
+                @Override
+                public void onAuthenticationSucceeded() {
+                    // Sukces - załaduj notatkę
+                    viewModel.loadNote();
+                }
+
+                @Override
+                public void onAuthenticationCancelled() {
+                    // Anulowano - nie ładuj notatki
+                    Toast.makeText(MainActivity.this, "Uwierzytelnienie anulowane",
+                                  Toast.LENGTH_SHORT).show();
+                    finish(); // Zamknij aplikację
+                }
+
+                @Override
+                public void onAuthenticationError(int errorCode, String errorMessage) {
+                    // Błąd - nie ładuj notatki
+                    Toast.makeText(MainActivity.this, "Błąd uwierzytelnienia: " + errorMessage,
+                                  Toast.LENGTH_LONG).show();
+                    finish(); // Zamknij aplikację
+                }
+            }
+        );
+    }
+
+    /**
+     * Wymaga uwierzytelnienia biometrycznego przed zapisem notatki (szyfrowanie danych).
+     * Spełnia wymóg 3.5 z dokumentacji.
+     */
+    private void requireBiometricAuthenticationForSave(String text) {
+        if (!BiometricHelper.isBiometricAvailable(this)) {
+            // Biometria niedostępna - zapisz bez autoryzacji (fallback)
+            viewModel.saveNote(text);
+            return;
+        }
+
+        BiometricHelper.showBiometricPrompt(
+            this,
+            "Uwierzytelnienie wymagane",
+            "Potwierdź swoją tożsamość aby zapisać notatkę",
+            "Użyj odcisku palca lub innej metody biometrycznej",
+            "Anuluj",
+            new BiometricHelper.BiometricCallback() {
+                @Override
+                public void onAuthenticationSucceeded() {
+                    // Sukces - zapisz notatkę
+                    viewModel.saveNote(text);
+                }
+
+                @Override
+                public void onAuthenticationCancelled() {
+                    // Anulowano - nie zapisuj
+                    Toast.makeText(MainActivity.this, "Zapis anulowany",
+                                  Toast.LENGTH_SHORT).show();
+                }
+
+                @Override
+                public void onAuthenticationError(int errorCode, String errorMessage) {
+                    // Błąd - nie zapisuj
+                    Toast.makeText(MainActivity.this, "Błąd: " + errorMessage,
+                                  Toast.LENGTH_SHORT).show();
+                }
+            }
+        );
     }
 
     @Override
