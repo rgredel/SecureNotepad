@@ -11,9 +11,12 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.List;
 
 import pl.edu.pk.securenotepad.data.crypto.CryptoManager;
 import pl.edu.pk.securenotepad.data.crypto.PasswordCrypto;
+import pl.edu.pk.securenotepad.data.database.NoteDatabase;
+import pl.edu.pk.securenotepad.data.model.NoteData;
 
 /**
  * Repozytorium do zarządzania zaszyfrowanymi notatkami.
@@ -27,6 +30,7 @@ public class NoteRepository {
 
     private final Context context;
     private final CryptoManager cryptoManager;
+    private final NoteDatabase noteDatabase; // Sprint 6: Database dla multi-note
 
     /**
      * Konstruktor repozytorium.
@@ -41,17 +45,20 @@ public class NoteRepository {
         }
         this.context = context.getApplicationContext();
         this.cryptoManager = CryptoManager.getInstance();
+        this.noteDatabase = new NoteDatabase(this.context); // Sprint 6
     }
 
     /**
      * Zapisuje notatkę w zaszyfrowanej formie.
      * Proces: text → UTF-8 bytes → encrypt (AES-GCM) → save to file
      *
+     * @deprecated Użyj {@link #saveNote(NoteData)} dla multi-note support (Sprint 6)
      * @param text Treść notatki do zapisania
      * @throws IOException Błąd zapisu pliku
      * @throws GeneralSecurityException Błąd szyfrowania
      * @throws IllegalArgumentException Jeśli text jest null
      */
+    @Deprecated
     public void saveNote(String text) throws IOException, GeneralSecurityException {
         if (text == null) {
             throw new IllegalArgumentException("Text cannot be null");
@@ -193,5 +200,119 @@ public class NoteRepository {
         // Zapisz jako zwykłą notatkę (używając AndroidKeyStore)
         saveNote(noteContent);
     }
-}
 
+    // ========== Sprint 6: Multi-Note Methods ==========
+
+    /**
+     * Zwraca listę wszystkich notatek (tylko metadane, bez content).
+     * Content będzie załadowany później dla wybranej notatki.
+     *
+     * @return Lista NoteData posortowana po updatedAt DESC
+     */
+    public List<NoteData> getAllNotes() {
+        return noteDatabase.getAll();
+    }
+
+    /**
+     * Pobiera pojedynczą notatkę wraz z odszyfrow
+
+aną treścią.
+     *
+     * @param id ID notatki
+     * @return NoteData z załadowanym content lub null
+     * @throws IOException Błąd odczytu pliku
+     * @throws GeneralSecurityException Błąd deszyfrowania
+     */
+    public NoteData getNote(String id) throws IOException, GeneralSecurityException {
+        // Pobierz metadane z bazy
+        NoteData note = noteDatabase.getById(id);
+        if (note == null) {
+            return null;
+        }
+
+        // Pobierz ścieżkę do pliku .enc
+        String filePath = noteDatabase.getFilePath(id);
+        File noteFile = new File(context.getFilesDir(), filePath);
+
+        // Jeśli plik nie istnieje - zwróć notatkę z pustą treścią
+        if (!noteFile.exists()) {
+            return note;
+        }
+
+        // Odszyfruj content z pliku
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        try (FileInputStream inputStream = new FileInputStream(noteFile)) {
+            cryptoManager.decrypt(inputStream, outputStream);
+        }
+
+        String content = new String(outputStream.toByteArray(), StandardCharsets.UTF_8);
+        note.setContent(content);
+
+        return note;
+    }
+
+    /**
+     * Zapisuje notatkę (nową lub aktualizuje istniejącą).
+     *
+     * @param note NoteData do zapisania
+     * @throws IOException Błąd zapisu
+     * @throws GeneralSecurityException Błąd szyfrowania
+     */
+    public void saveNote(NoteData note) throws IOException, GeneralSecurityException {
+        if (note == null) {
+            throw new IllegalArgumentException("Note cannot be null");
+        }
+
+        // Aktualizuj timestamp
+        note.updateTimestamp();
+
+        // Zaszyfruj content
+        File notesDir = new File(context.getFilesDir(), "notes");
+        if (!notesDir.exists()) {
+            notesDir.mkdirs();
+        }
+
+        File noteFile = new File(notesDir, note.getId() + ".enc");
+        byte[] contentBytes = note.getContent().getBytes(StandardCharsets.UTF_8);
+
+        try (ByteArrayInputStream inputStream = new ByteArrayInputStream(contentBytes);
+             FileOutputStream outputStream = new FileOutputStream(noteFile)) {
+            cryptoManager.encrypt(inputStream, outputStream);
+        }
+
+        // Zapisz/zaktualizuj w bazie
+        if (noteDatabase.exists(note.getId())) {
+            noteDatabase.update(note);
+        } else {
+            noteDatabase.insert(note);
+        }
+    }
+
+    /**
+     * Tworzy nową pustą notatkę.
+     *
+     * @return Nowa NoteData z UUID
+     */
+    public NoteData createNote() {
+        return new NoteData();
+    }
+
+    /**
+     * Usuwa notatkę (plik + wpis w bazie).
+     *
+     * @param id ID notatki do usunięcia
+     */
+    public void deleteNote(String id) {
+        // Usuń plik .enc
+        String filePath = noteDatabase.getFilePath(id);
+        if (filePath != null) {
+            File noteFile = new File(context.getFilesDir(), filePath);
+            if (noteFile.exists()) {
+                noteFile.delete();
+            }
+        }
+
+        // Usuń z bazy
+        noteDatabase.delete(id);
+    }
+}
