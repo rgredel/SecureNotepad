@@ -3,6 +3,10 @@ package pl.edu.pk.securenotepad.ui.main;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -34,6 +38,7 @@ import pl.edu.pk.securenotepad.ui.util.PasswordDialog;
 /**
  * MainActivity - główny ekran aplikacji.
  * Wyświetla zaszyfrowaną notatkę i umożliwia jej edycję.
+ * Sprint 7: Auto-save przy wyjściu i z debounce.
  */
 public class MainActivity extends AppCompatActivity {
     
@@ -52,6 +57,12 @@ public class MainActivity extends AppCompatActivity {
 
     // Sprint 6: ID notatki do edycji (null = nowa notatka)
     private String noteId = null;
+
+    // Sprint 7: Auto-save
+    private Handler autoSaveHandler = new Handler(Looper.getMainLooper());
+    private Runnable autoSaveRunnable;
+    private String lastSavedContent = "";
+    private boolean contentChanged = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -162,6 +173,8 @@ public class MainActivity extends AppCompatActivity {
             if (!currentText.equals(state.getNoteContent())) {
                 etNoteContent.setText(state.getNoteContent());
                 etNoteContent.setSelection(state.getNoteContent().length());
+                // Zapamiętaj ostatnio załadowaną treść
+                lastSavedContent = state.getNoteContent();
             }
         }
         
@@ -178,6 +191,57 @@ public class MainActivity extends AppCompatActivity {
         });
         
         btnClear.setOnClickListener(v -> viewModel.clearNote());
+
+        // Sprint 7: Auto-save setup
+        setupAutoSave();
+    }
+
+    /**
+     * Sprint 7: Konfiguracja auto-save z debounce (3 sekundy).
+     * Zapisuje automatycznie po 3 sekundach od ostatniej zmiany.
+     */
+    private void setupAutoSave() {
+        // TextWatcher dla debounce
+        etNoteContent.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                // Nie potrzebne
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                // Anuluj poprzedni auto-save jeśli użytkownik dalej pisze
+                autoSaveHandler.removeCallbacks(autoSaveRunnable);
+                contentChanged = true;
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                // Zaplanuj auto-save za 3 sekundy
+                if (autoSaveRunnable == null) {
+                    autoSaveRunnable = () -> performAutoSave();
+                }
+                autoSaveHandler.postDelayed(autoSaveRunnable, 3000); // 3 sekundy debounce
+            }
+        });
+    }
+
+    /**
+     * Sprint 7: Wykonuje auto-save jeśli treść się zmieniła.
+     */
+    private void performAutoSave() {
+        String currentContent = etNoteContent.getText().toString();
+
+        // Sprawdź czy treść się zmieniła
+        if (!currentContent.equals(lastSavedContent) && contentChanged) {
+            // Zapisz bez biometrii (auto-save w tle)
+            viewModel.saveNote(currentContent);
+            lastSavedContent = currentContent;
+            contentChanged = false;
+
+            // Subtelny Toast
+            Toast.makeText(this, R.string.auto_saved, Toast.LENGTH_SHORT).show();
+        }
     }
 
     /**
@@ -478,5 +542,30 @@ public class MainActivity extends AppCompatActivity {
         // Pokaż chooser
         Intent chooser = Intent.createChooser(shareIntent, "Udostępnij notatkę przez");
         startActivity(chooser);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+
+        // Sprint 7: Auto-save przy wyjściu z activity
+        // Anuluj zaplanowany auto-save
+        autoSaveHandler.removeCallbacks(autoSaveRunnable);
+
+        // Zapisz jeśli treść się zmieniła
+        String currentContent = etNoteContent.getText().toString();
+        if (!currentContent.equals(lastSavedContent) && contentChanged) {
+            // Zapisz bez biometrii (auto-save przy wyjściu)
+            viewModel.saveNote(currentContent);
+            lastSavedContent = currentContent;
+            contentChanged = false;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Wyczyść handler przy niszczeniu activity
+        autoSaveHandler.removeCallbacks(autoSaveRunnable);
     }
 }

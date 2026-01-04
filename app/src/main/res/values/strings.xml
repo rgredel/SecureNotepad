@@ -47,4 +47,8 @@
     <string name="empty_notes_message">Brak notatek.\n\nKliknij + aby dodać nową.</string>
     <string name="delete_note">Usuń notatkę</string>
     <string name="note_deleted">Notatka usunięta</string>
+
+    <!-- Sprint 7: Auto-save -->
+    <string name="auto_saved">Zapisano automatycznie</string>
+    <string name="saving">Zapisywanie…</string>
 </resources>

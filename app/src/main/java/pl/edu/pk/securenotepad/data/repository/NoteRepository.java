@@ -172,11 +172,13 @@ public class NoteRepository {
      * Importuje notatkę z pliku zabezpieczonego hasłem.
      * Zastępuje obecną notatkę zaimportowaną zawartością.
      *
+     * @deprecated Użyj {@link #importNoteAsNew(char[], File)} dla multi-note support (Sprint 7)
      * @param password Hasło do odszyfrowania importu
      * @param importFile Plik źródłowy importu
      * @throws IOException Błąd odczytu pliku
      * @throws GeneralSecurityException Błąd deszyfrowania (np. błędne hasło)
      */
+    @Deprecated
     public void importNote(char[] password, File importFile)
             throws IOException, GeneralSecurityException {
 
@@ -314,5 +316,97 @@ aną treścią.
 
         // Usuń z bazy
         noteDatabase.delete(id);
+    }
+
+    // ========== Sprint 7: Eksport/Import dla konkretnej notatki ==========
+
+    /**
+     * Eksportuje konkretną notatkę do pliku zabezpieczonego hasłem.
+     * Sprint 7: Wersja dla multi-note - eksportuje notatkę po ID.
+     *
+     * @param noteId ID notatki do eksportu
+     * @param password Hasło do zaszyfrowania eksportu
+     * @param exportFile Plik docelowy eksportu
+     * @throws IOException Błąd zapisu pliku
+     * @throws GeneralSecurityException Błąd szyfrowania
+     */
+    public void exportNote(String noteId, char[] password, File exportFile)
+            throws IOException, GeneralSecurityException {
+
+        if (noteId == null || noteId.isEmpty()) {
+            throw new IllegalArgumentException("Note ID cannot be null or empty");
+        }
+
+        if (password == null || password.length == 0) {
+            throw new IllegalArgumentException("Password cannot be null or empty");
+        }
+
+        // Załaduj notatkę
+        NoteData note = getNote(noteId);
+        if (note == null) {
+            throw new FileNotFoundException("Cannot export: note does not exist (ID: " + noteId + ")");
+        }
+
+        // Przygotuj dane do eksportu (content + metadane)
+        String exportData = note.getTitle() + "\n---\n" + note.getContent();
+        byte[] plainTextBytes = exportData.getBytes(StandardCharsets.UTF_8);
+
+        // Zaszyfruj hasłem użytkownika (PBKDF2)
+        try (ByteArrayInputStream inputStream = new ByteArrayInputStream(plainTextBytes);
+             FileOutputStream outputStream = new FileOutputStream(exportFile)) {
+
+            PasswordCrypto.encrypt(password, inputStream, outputStream);
+        }
+    }
+
+    /**
+     * Importuje notatkę z pliku zabezpieczonego hasłem.
+     * Sprint 7: Tworzy NOWĄ notatkę (nie nadpisuje istniejącej).
+     *
+     * @param password Hasło do odszyfrowania importu
+     * @param importFile Plik źródłowy importu
+     * @return ID nowo utworzonej notatki
+     * @throws IOException Błąd odczytu pliku
+     * @throws GeneralSecurityException Błąd deszyfrowania (np. błędne hasło)
+     */
+    public String importNoteAsNew(char[] password, File importFile)
+            throws IOException, GeneralSecurityException {
+
+        if (password == null || password.length == 0) {
+            throw new IllegalArgumentException("Password cannot be null or empty");
+        }
+
+        if (!importFile.exists()) {
+            throw new FileNotFoundException("Import file does not exist: " + importFile.getPath());
+        }
+
+        // Odszyfruj plik hasłem użytkownika (PBKDF2)
+        ByteArrayOutputStream decryptedStream = new ByteArrayOutputStream();
+        try (FileInputStream inputStream = new FileInputStream(importFile)) {
+            PasswordCrypto.decrypt(password, inputStream, decryptedStream);
+        }
+
+        // Konwertuj na tekst
+        String importedData = new String(decryptedStream.toByteArray(), StandardCharsets.UTF_8);
+
+        // Parsuj dane (format: "title\n---\ncontent")
+        String title = "Zaimportowana notatka";
+        String content = importedData;
+
+        int separatorIndex = importedData.indexOf("\n---\n");
+        if (separatorIndex > 0) {
+            title = importedData.substring(0, separatorIndex);
+            content = importedData.substring(separatorIndex + 5);
+        }
+
+        // Utwórz nową notatkę
+        NoteData newNote = createNote();
+        newNote.setTitle(title);
+        newNote.setContent(content);
+
+        // Zapisz
+        saveNote(newNote);
+
+        return newNote.getId();
     }
 }

@@ -192,33 +192,51 @@ public class MainViewModel extends ViewModel {
     }
 
     /**
-     * Sprawdza czy notatka istnieje w storage.
+     * Sprawdza czy aktualna notatka istnieje.
+     * Sprint 7: Sprawdza czy notatka o currentNoteId istnieje.
      *
      * @return true jeśli notatka istnieje
      */
     public boolean noteExists() {
-        return repository.noteExists();
+        if (currentNoteId == null) {
+            return false;
+        }
+
+        try {
+            NoteData note = repository.getNote(currentNoteId);
+            return note != null;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
      * Eksportuje notatkę do pliku zabezpieczonego hasłem.
+     * Sprint 7: Eksportuje konkretną notatkę (currentNoteId).
      *
      * @param password Hasło do zaszyfrowania (będzie wyczyszczone po użyciu)
      * @param exportFile Plik docelowy eksportu
      */
     public void exportNote(@NonNull char[] password, @NonNull File exportFile) {
+        if (currentNoteId == null) {
+            noteStateLiveData.postValue(NoteState.error("Brak ID notatki do eksportu"));
+            return;
+        }
+
         noteStateLiveData.postValue(NoteState.loading());
 
         executorService.execute(() -> {
             try {
-                repository.exportNote(password, exportFile);
+                repository.exportNote(currentNoteId, password, exportFile);
 
                 // Wyczyść hasło z pamięci
                 java.util.Arrays.fill(password, '0');
 
                 // Odśwież stan (załaduj ponownie notatkę)
-                String content = repository.loadNote();
-                noteStateLiveData.postValue(NoteState.success(content));
+                NoteData note = repository.getNote(currentNoteId);
+                if (note != null) {
+                    noteStateLiveData.postValue(NoteState.success(note.getContent()));
+                }
             } catch (Exception e) {
                 // Wyczyść hasło nawet w przypadku błędu
                 java.util.Arrays.fill(password, '0');
@@ -231,6 +249,7 @@ public class MainViewModel extends ViewModel {
 
     /**
      * Importuje notatkę z pliku zabezpieczonego hasłem.
+     * Sprint 7: Tworzy NOWĄ notatkę (nie nadpisuje aktualnej).
      *
      * @param password Hasło do odszyfrowania (będzie wyczyszczone po użyciu)
      * @param importFile Plik źródłowy importu
@@ -240,14 +259,18 @@ public class MainViewModel extends ViewModel {
 
         executorService.execute(() -> {
             try {
-                repository.importNote(password, importFile);
+                // Import tworzy NOWĄ notatkę i zwraca jej ID
+                String newNoteId = repository.importNoteAsNew(password, importFile);
 
                 // Wyczyść hasło z pamięci
                 java.util.Arrays.fill(password, '0');
 
                 // Załaduj zaimportowaną notatkę
-                String content = repository.loadNote();
-                noteStateLiveData.postValue(NoteState.success(content));
+                NoteData note = repository.getNote(newNoteId);
+                if (note != null) {
+                    currentNoteId = newNoteId;
+                    noteStateLiveData.postValue(NoteState.success(note.getContent()));
+                }
             } catch (Exception e) {
                 // Wyczyść hasło nawet w przypadku błędu
                 java.util.Arrays.fill(password, '0');
