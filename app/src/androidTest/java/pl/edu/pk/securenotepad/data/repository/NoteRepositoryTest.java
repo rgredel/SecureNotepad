@@ -10,12 +10,14 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
 import java.io.FileNotFoundException;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNotNull;
 
 /**
  * Testy instrumentowane dla NoteRepository.
@@ -289,5 +291,152 @@ public class NoteRepositoryTest {
 
         // Cleanup
         repository.deleteNote();
+    }
+
+    @Test
+    public void testExportImport_roundTrip() throws Exception {
+        // Arrange: Zapisz notatkę
+        String originalNote = "Exported note content with special chars: @#$%^&*()";
+        repository.saveNote(originalNote);
+
+        char[] password = "ExportPassword123!".toCharArray();
+        File exportFile = new File(context.getFilesDir(), "test_export.enc");
+
+        // Act: Eksportuj
+        repository.exportNote(password, exportFile);
+        assertTrue("Export file should exist", exportFile.exists());
+        assertTrue("Export file should not be empty", exportFile.length() > 0);
+
+        // Usuń oryginalną notatkę
+        repository.deleteNote();
+        assertFalse("Original note should be deleted", repository.noteExists());
+
+        // Importuj z powrotem
+        repository.importNote(password, exportFile);
+
+        // Assert: Zaimportowana notatka powinna być identyczna
+        String importedNote = repository.loadNote();
+        assertEquals("Imported note should match original", originalNote, importedNote);
+
+        // Cleanup
+        repository.deleteNote();
+        exportFile.delete();
+    }
+
+    @Test
+    public void testExport_createsPasswordProtectedFile() throws Exception {
+        // Arrange
+        String noteContent = "Secret note for export";
+        repository.saveNote(noteContent);
+
+        char[] password = "password123".toCharArray();
+        File exportFile = new File(context.getFilesDir(), "test_export2.enc");
+
+        // Act
+        repository.exportNote(password, exportFile);
+
+        // Assert: Plik istnieje i zawiera zaszyfrowane dane
+        assertTrue("Export file should exist", exportFile.exists());
+
+        // Weryfikuj że zawartość pliku NIE jest plaintext
+        byte[] fileContent = FileHelper.readFile(context, exportFile.getName());
+        String fileAsString = new String(fileContent);
+        assertFalse("File should not contain plaintext", fileAsString.contains(noteContent));
+
+        // Cleanup
+        repository.deleteNote();
+        exportFile.delete();
+    }
+
+    @Test
+    public void testImport_withWrongPassword_fails() throws Exception {
+        // Arrange: Eksportuj z jednym hasłem
+        repository.saveNote("Test note");
+        char[] correctPassword = "correct123".toCharArray();
+        char[] wrongPassword = "wrong456".toCharArray();
+        File exportFile = new File(context.getFilesDir(), "test_export3.enc");
+
+        repository.exportNote(correctPassword, exportFile);
+        repository.deleteNote();
+
+        // Act & Assert: Import z błędnym hasłem powinien zakończyć się błędem
+        boolean importFailed = false;
+        try {
+            repository.importNote(wrongPassword, exportFile);
+        } catch (Exception e) {
+            importFailed = true;
+        }
+
+        assertTrue("Import with wrong password should fail", importFailed);
+        assertFalse("Note should not be created after failed import", repository.noteExists());
+
+        // Cleanup
+        exportFile.delete();
+    }
+
+    @Test
+    public void testExport_withoutNote_fails() throws Exception {
+        // Arrange: Upewnij się że notatka nie istnieje
+        if (repository.noteExists()) {
+            repository.deleteNote();
+        }
+
+        char[] password = "password".toCharArray();
+        File exportFile = new File(context.getFilesDir(), "test_export4.enc");
+
+        // Act & Assert
+        boolean exportFailed = false;
+        try {
+            repository.exportNote(password, exportFile);
+        } catch (Exception e) {
+            exportFailed = true;
+        }
+
+        assertTrue("Export without note should fail", exportFailed);
+        assertFalse("Export file should not be created", exportFile.exists());
+
+        // Cleanup
+        exportFile.delete();
+    }
+
+    @Test
+    public void testImport_overwritesExistingNote() throws Exception {
+        // Arrange: Zapisz notatkę, potem eksportuj inną
+        String existingNote = "Existing note";
+        repository.saveNote(existingNote);
+
+        String exportedNote = "Exported note - different content";
+        NoteRepository tempRepo = new NoteRepository(context);
+        tempRepo.saveNote(exportedNote);
+
+        char[] password = "pass123".toCharArray();
+        File exportFile = new File(context.getFilesDir(), "test_export5.enc");
+        tempRepo.exportNote(password, exportFile);
+        tempRepo.deleteNote();
+
+        // Act: Importuj (powinno nadpisać istniejącą notatkę)
+        repository.importNote(password, exportFile);
+
+        // Assert
+        String currentNote = repository.loadNote();
+        assertEquals("Imported note should overwrite existing", exportedNote, currentNote);
+        assertNotEquals("Should not contain old note", existingNote, currentNote);
+
+        // Cleanup
+        repository.deleteNote();
+        exportFile.delete();
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testExport_withNullPassword_throwsException() throws Exception {
+        repository.saveNote("test");
+        File exportFile = new File(context.getFilesDir(), "test.enc");
+        repository.exportNote(null, exportFile);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testImport_withNullPassword_throwsException() throws Exception {
+        File importFile = new File(context.getFilesDir(), "test.enc");
+        repository.importNote(null, importFile);
     }
 }

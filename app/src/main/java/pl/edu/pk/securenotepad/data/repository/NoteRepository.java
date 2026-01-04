@@ -4,12 +4,16 @@ import android.content.Context;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 
 import pl.edu.pk.securenotepad.data.crypto.CryptoManager;
+import pl.edu.pk.securenotepad.data.crypto.PasswordCrypto;
 
 /**
  * Repozytorium do zarządzania zaszyfrowanymi notatkami.
@@ -122,6 +126,72 @@ public class NoteRepository {
         deleteNote();
         // Usuń klucz kryptograficzny
         cryptoManager.deleteKey();
+    }
+
+    /**
+     * Eksportuje notatkę do pliku zabezpieczonego hasłem.
+     * Używa PBKDF2 do derywacji klucza z hasła (niezależnie od AndroidKeyStore).
+     *
+     * @param password Hasło do zaszyfrowania eksportu
+     * @param exportFile Plik docelowy eksportu
+     * @throws IOException Błąd zapisu pliku
+     * @throws GeneralSecurityException Błąd szyfrowania
+     * @throws FileNotFoundException Jeśli notatka nie istnieje
+     */
+    public void exportNote(char[] password, File exportFile)
+            throws IOException, GeneralSecurityException {
+
+        if (password == null || password.length == 0) {
+            throw new IllegalArgumentException("Password cannot be null or empty");
+        }
+
+        if (!noteExists()) {
+            throw new FileNotFoundException("Cannot export: note does not exist");
+        }
+
+        // Odczytaj i odszyfruj notatkę (używając AndroidKeyStore)
+        String noteContent = loadNote();
+        byte[] plainTextBytes = noteContent.getBytes(StandardCharsets.UTF_8);
+
+        // Zaszyfruj hasłem użytkownika (PBKDF2)
+        try (ByteArrayInputStream inputStream = new ByteArrayInputStream(plainTextBytes);
+             FileOutputStream outputStream = new FileOutputStream(exportFile)) {
+
+            PasswordCrypto.encrypt(password, inputStream, outputStream);
+        }
+    }
+
+    /**
+     * Importuje notatkę z pliku zabezpieczonego hasłem.
+     * Zastępuje obecną notatkę zaimportowaną zawartością.
+     *
+     * @param password Hasło do odszyfrowania importu
+     * @param importFile Plik źródłowy importu
+     * @throws IOException Błąd odczytu pliku
+     * @throws GeneralSecurityException Błąd deszyfrowania (np. błędne hasło)
+     */
+    public void importNote(char[] password, File importFile)
+            throws IOException, GeneralSecurityException {
+
+        if (password == null || password.length == 0) {
+            throw new IllegalArgumentException("Password cannot be null or empty");
+        }
+
+        if (!importFile.exists()) {
+            throw new FileNotFoundException("Import file does not exist: " + importFile.getPath());
+        }
+
+        // Odszyfruj plik hasłem użytkownika (PBKDF2)
+        ByteArrayOutputStream decryptedStream = new ByteArrayOutputStream();
+        try (FileInputStream inputStream = new FileInputStream(importFile)) {
+            PasswordCrypto.decrypt(password, inputStream, decryptedStream);
+        }
+
+        // Konwertuj na tekst
+        String noteContent = new String(decryptedStream.toByteArray(), StandardCharsets.UTF_8);
+
+        // Zapisz jako zwykłą notatkę (używając AndroidKeyStore)
+        saveNote(noteContent);
     }
 }
 
