@@ -1171,9 +1171,16 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 
 ## 🎯 Sprint 7: Dokończenie Multi-Note + UI dla Eksportu/Importu
 
-**Status:** [TODO]
+**Status:** [IN_PROGRESS] - 2/5 zadań zakończonych
 
 **Cel:** Dokończenie funkcjonalności wielonotatkowych: dodanie UI dla eksportu/importu danych i menu opcji w MainActivity.
+
+**Postęp:**
+- ✅ T-7.1: UI dla Eksportu/Importu - DONE
+- ✅ T-7.2: Opcja "Udostępnij notatkę" - DONE
+- ⏳ T-7.3: Auto-save w MainActivity - TODO
+- ⏳ T-7.4: Testy UI (Espresso) - TODO
+- ⏳ T-7.5: Dokumentacja techniczna - TODO
 
 ### [DONE] T-7.1: UI dla Eksportu/Importu w MainActivity
 
