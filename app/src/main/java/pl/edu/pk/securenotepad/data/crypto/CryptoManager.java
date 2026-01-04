@@ -138,5 +138,16 @@ public class CryptoManager {
             }
         }
     }
-}
 
+    /**
+     * Usuwa klucz kryptograficzny z AndroidKeyStore.
+     * Używane przy czyszczeniu wszystkich danych aplikacji.
+     *
+     * @throws GeneralSecurityException Błąd operacji na Keystore
+     */
+    public void deleteKey() throws GeneralSecurityException {
+        if (keyStore.containsAlias(KEY_ALIAS)) {
+            keyStore.deleteEntry(KEY_ALIAS);
+        }
+    }
+}

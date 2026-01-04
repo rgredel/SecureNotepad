@@ -37,31 +37,73 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Zaktualizowano konfigurację do Java 21
 **Git:** Zmergowano do `master` (commit: feat(T-1.1))
 
-### [CLOSED] T-1.2: Implementacja `CryptoManager`
+### [REOPENED] T-1.2: Implementacja `CryptoManager`
 **Opis:** Klasa do obsługi Android Keystore.
 **Wymagania Techniczne (Java):**
 - Plik: `data/crypto/CryptoManager.java`
 - Zastosuj wzorzec Singletona lub Dependency Injection (manualne).
 - Metoda `SecretKey getKey()`: Pobiera lub generuje klucz AES (256-bit) w Keystore.
 - Metoda `encrypt(InputStream, OutputStream)`: Szyfruje strumieniowo (CipherOutputStream).
-- Metoda `decrypt(InputStream, OutputStream)`: Odszyfrowuje strumieniowo.
-- **Kluczowe:** Użyj transformacji `AES/GCM/NoPadding`.
-**Acceptance Criteria:** Kod kompiluje się, zawiera obsługę wyjątków.
+- Metoda `decrypt(InputStream, OutputStream)`: Odszyfrowuje strumieniowo (CipherInputStream).
+- Metoda `deleteKey()`: Usuwa klucz z AndroidKeyStore (wymóg 2b - czyszczenie danych).
+
+### 2a. Eksport i Import Danych
+*   **Jako** użytkownik
+*   **Chcę** móc wyeksportować notatki do pliku zabezpieczonego hasłem i zaimportować je na innym urządzeniu
+*   **Aby** przenosić bezpiecznie dane.
+*   **Kryteria akceptacji:**
+    *   Opcja "Eksportuj" prosi o hasło i zapisuje zaszyfrowany plik.
+    *   Opcja "Importuj" prosi o plik i hasło, a następnie przywraca notatkę.
+    *   Mechanizm jest niezależny od `AndroidKeyStore` (używa hasła użytkownika do derywacji klucza, np. PBKDF2).
+
+### 2b. Czyszczenie Danych (Wymogi 3.0)
+*   **Jako** pesymista
+*   **Chcę** mieć przycisk "Wyczyść wszystko", który usuwa dane i klucze kryptograficzne
+*   **Aby** permanentnie skasować historię działania aplikacji.
+*   **Kryteria akceptacji:**
+    *   Usunięcie pliku z danymi.
+    *   Usunięcie klucza z `AndroidKeyStore`.
+
+### 2c. Minifikacja Kodu (ProGuard)
+*   **Jako** deweloper
+*   **Chcę**, aby kod wynikowy (release) był poddany minifikacji i obfuskacji
+*   **Aby** utrudnić inżynierię wsteczną (oraz spełnić wymogi 3.0).
+*   **Kryteria akceptacji:**
+    *   Włączone `minifyEnabled true` w `build.gradle` dla typu `release`.
+    *   Aplikacja w trycie release działa poprawnie (nie crashuje).
+
+### 3. Biometria (Wymogi 3.5)
 
 **Implementacja:**
 - ✅ Utworzono `CryptoManager.java` z wzorcem Singleton
 - ✅ Metoda `getOrCreateKey()` - generuje/pobiera klucz AES-256-GCM z Android Keystore
 - ✅ Metoda `encrypt()` - szyfrowanie strumieniowe z zapisem IV (12 bajtów) na początku
 - ✅ Metoda `decrypt()` - deszyfrowanie strumieniowe z odczytem IV
+- ✅ Metoda `deleteKey()` - usuwa klucz z AndroidKeyStore (wymóg 2b)
 - ✅ Transformacja: AES/GCM/NoPadding (authenticated encryption)
 - ✅ Kompletna obsługa wyjątków (GeneralSecurityException, IOException)
-- ✅ Testy instrumentowane w `androidTest` (5 testów weryfikujących round-trip, randomizację IV, różne rozmiary danych)
+- ✅ Testy instrumentowane w `androidTest` (7 testów):
+  * Round-trip szyfrowanie/deszyfrowanie
+  * Randomizacja IV (różne outputy dla tego samego inputu)
+  * Różne rozmiary danych (empty, large)
+  * deleteKey() - weryfikacja usunięcia klucza
+  * deleteKey() na nieistniejącym kluczu (brak błędu)
+- ✅ Zaktualizowano `NoteRepository` - dodano `clearAllData()`:
+  * Usuwa plik z notatką
+  * Usuwa klucz kryptograficzny z Keystore
+  * Spełnia wymóg 2b (czyszczenie danych)
+- ✅ Testy `NoteRepositoryTest` rozszerzone (20 testów):
+  * clearAllData() - usuwa notatkę i klucz
+  * clearAllData() bez notatki (brak błędu)
+  * Permanentne niszczenie danych (stare dane nie mogą być odszyfrowane)
 - ✅ Kod kompiluje się bez błędów
 
 **Uwagi techniczne:**
 - Android Keystore nie działa w testach jednostkowych (JUnit), dlatego testy przeniesiono do `androidTest`
 - Klucz jest generowany z `setRandomizedEncryptionRequired(true)` dla bezpieczeństwa
 - Format zaszyfrowanych danych: [12B IV][encrypted data][16B GCM tag]
+- deleteKey() jest idempotentna - wielokrotne wywołanie nie rzuca wyjątku
+- clearAllData() zapewnia pełne usunięcie danych zgodnie z wymogami bezpieczeństwa
 
 ### [CLOSED] T-1.3: Modeli i `FileHelper`
 **Opis:** Klasy pomocnicze do danych.

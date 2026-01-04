@@ -128,5 +128,52 @@ public class CryptoManagerTest {
                     originalText,
                     decryptedStream.toString(StandardCharsets.UTF_8));
     }
-}
 
+    @Test
+    public void testDeleteKey_removesKeyFromKeystore() throws Exception {
+        // Arrange: Użyj klucza, aby upewnić się, że istnieje
+        String testData = "Test data to ensure key exists";
+        ByteArrayOutputStream encryptedStream = new ByteArrayOutputStream();
+        cryptoManager.encrypt(
+            new ByteArrayInputStream(testData.getBytes(StandardCharsets.UTF_8)),
+            encryptedStream
+        );
+
+        // Act: Usuń klucz
+        cryptoManager.deleteKey();
+
+        // Assert: Po usunięciu klucza, następna operacja encrypt powinna utworzyć nowy klucz
+        // Dane zaszyfrowane starym kluczem NIE POWINNY być możliwe do odszyfrowania nowym kluczem
+        String newData = "New data after key deletion";
+        ByteArrayOutputStream newEncryptedStream = new ByteArrayOutputStream();
+        cryptoManager.encrypt(
+            new ByteArrayInputStream(newData.getBytes(StandardCharsets.UTF_8)),
+            newEncryptedStream
+        );
+
+        // Próba odszyfrowania starych danych nowym kluczem powinna zakończyć się błędem
+        boolean decryptionFailed = false;
+        try {
+            ByteArrayOutputStream decryptedStream = new ByteArrayOutputStream();
+            cryptoManager.decrypt(
+                new ByteArrayInputStream(encryptedStream.toByteArray()),
+                decryptedStream
+            );
+        } catch (Exception e) {
+            // Oczekiwany wyjątek - stare dane nie mogą być odszyfrowane nowym kluczem
+            decryptionFailed = true;
+        }
+
+        assertTrue("Old encrypted data should not be decryptable after key deletion",
+                  decryptionFailed);
+    }
+
+    @Test
+    public void testDeleteKey_whenKeyDoesNotExist_shouldNotThrow() throws Exception {
+        // Arrange: Usuń klucz, jeśli istnieje
+        cryptoManager.deleteKey();
+
+        // Act & Assert: Ponowne usunięcie nie powinno rzucić wyjątku
+        cryptoManager.deleteKey();
+    }
+}

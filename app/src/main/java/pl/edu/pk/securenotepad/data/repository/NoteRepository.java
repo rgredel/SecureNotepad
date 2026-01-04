@@ -107,5 +107,21 @@ public class NoteRepository {
     public boolean deleteNote() {
         return FileHelper.deleteFile(context, ENCRYPTED_NOTE_FILE);
     }
+
+    /**
+     * Permanentnie czyści wszystkie dane aplikacji:
+     * - Usuwa zaszyfrowaną notatkę z storage
+     * - Usuwa klucz szyfrowania z AndroidKeyStore
+     *
+     * Ta operacja jest nieodwracalna i spełnia wymogi bezpieczeństwa 2b.
+     *
+     * @throws GeneralSecurityException Błąd dostępu do Keystore
+     */
+    public void clearAllData() throws GeneralSecurityException {
+        // Usuń plik z notatką
+        deleteNote();
+        // Usuń klucz kryptograficzny
+        cryptoManager.deleteKey();
+    }
 }
 

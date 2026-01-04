@@ -218,5 +218,76 @@ public class NoteRepositoryTest {
 
         repo1.deleteNote();
     }
-}
 
+    @Test
+    public void testClearAllData_removesNoteAndKey() throws Exception {
+        // Arrange: Zapisz notatkę
+        String testNote = "Secret note to be cleared";
+        repository.saveNote(testNote);
+        assertTrue("Note should exist before clearing", repository.noteExists());
+
+        // Act: Wyczyść wszystkie dane
+        repository.clearAllData();
+
+        // Assert: Notatka została usunięta
+        assertFalse("Note file should be deleted", repository.noteExists());
+
+        // Assert: Nowy klucz został utworzony - stare dane nie mogą być odszyfrowane
+        // Zapisz nową notatkę (utworzy nowy klucz)
+        String newNote = "New note after clearing";
+        repository.saveNote(newNote);
+        String loadedNote = repository.loadNote();
+        assertEquals("New note should be saved and loaded correctly", newNote, loadedNote);
+
+        // Cleanup
+        repository.deleteNote();
+    }
+
+    @Test
+    public void testClearAllData_whenNoNote_shouldNotFail() throws Exception {
+        // Arrange: Upewnij się, że nie ma notatki
+        if (repository.noteExists()) {
+            repository.deleteNote();
+        }
+
+        // Act & Assert: Czyszczenie bez notatki nie powinno rzucić wyjątku
+        repository.clearAllData();
+        assertFalse("Note should still not exist", repository.noteExists());
+    }
+
+    @Test
+    public void testClearAllData_permanentlyDestroysData() throws Exception {
+        // Arrange: Zapisz notatkę i zachowaj zaszyfrowane dane
+        String originalNote = "Sensitive data that must be destroyed";
+        repository.saveNote(originalNote);
+
+        // Symulacja odczytu zaszyfrowanych danych przed usunięciem
+        byte[] encryptedDataBeforeClear = FileHelper.readFile(context, "encrypted_note.dat");
+        assertTrue("Encrypted data should exist", encryptedDataBeforeClear.length > 0);
+
+        // Act: Permanentnie wyczyść dane
+        repository.clearAllData();
+
+        // Assert: Plik nie istnieje
+        assertFalse("File should be deleted", repository.noteExists());
+
+        // Assert: Stare zaszyfrowane dane nie mogą być odszyfrowane nawet jeśli ktoś je zachował
+        // (bo klucz został usunięty z Keystore)
+        // Próba zapisania tych danych z powrotem i odczytania zakończy się błędem
+        FileHelper.saveFile(context, "encrypted_note.dat", encryptedDataBeforeClear);
+
+        boolean decryptionFailed = false;
+        try {
+            repository.loadNote();
+        } catch (Exception e) {
+            // Oczekiwany błąd - stary klucz został usunięty
+            decryptionFailed = true;
+        }
+
+        assertTrue("Old encrypted data should not be decryptable after clearAllData",
+                  decryptionFailed);
+
+        // Cleanup
+        repository.deleteNote();
+    }
+}
