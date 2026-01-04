@@ -37,7 +37,7 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Zaktualizowano konfigurację do Java 21
 **Git:** Zmergowano do `master` (commit: feat(T-1.1))
 
-### [IN PROGRESS] T-1.2: Implementacja `CryptoManager` + Eksport/Import + ProGuard
+### [DONE] T-1.2: Implementacja `CryptoManager` + Eksport/Import + ProGuard
 **Opis:** Klasa do obsługi Android Keystore.
 **Wymagania Techniczne (Java):**
 - Plik: `data/crypto/CryptoManager.java`
