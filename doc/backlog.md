@@ -397,8 +397,49 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Kompatybilne z Android 11+ (minSdk 30)
 - Nie wpływa na wydajność aplikacji
 
-### [TODO] T-4.2: Biometric Helper
+### [DONE] T-4.2: Biometric Helper
 **Opis:** Klasa `ui/util/BiometricHelper.java` obsługująca `BiometricPrompt`.
+
+**Implementacja:**
+- ✅ Utworzono `BiometricHelper.java` - static helper class dla biometrii
+- ✅ Metody:
+  * `isBiometricAvailable()` - sprawdza dostępność biometrii na urządzeniu
+  * `getBiometricStatus()` - zwraca szczegółowy status (BIOMETRIC_SUCCESS, ERROR_NO_HARDWARE, etc.)
+  * `getBiometricStatusMessage()` - tłumaczy status na czytelny komunikat
+  * `showBiometricPrompt()` - wyświetla dialog uwierzytelniania
+- ✅ Interface `BiometricCallback`:
+  * `onAuthenticationSucceeded()` - sukces uwierzytelniania
+  * `onAuthenticationCancelled()` - anulowanie przez użytkownika
+  * `onAuthenticationError(errorCode, errorMessage)` - błąd
+- ✅ Wsparcie dla:
+  * Odcisk palca (fingerprint)
+  * Rozpoznawanie twarzy (face recognition)
+  * Iris scan
+  * BIOMETRIC_STRONG (wysoki poziom bezpieczeństwa)
+- ✅ Obsługa edge cases:
+  * Brak hardware biometrycznego
+  * Brak zarejestrowanych danych biometrycznych
+  * Hardware niedostępny
+  * Wymagana aktualizacja bezpieczeństwa
+- ✅ Dependency: `androidx.biometric:biometric:1.2.0-alpha05`
+- ✅ Testy: `BiometricHelperTest` (6 testów)
+  * Weryfikacja statusu biometrii
+  * Spójność między isBiometricAvailable i getBiometricStatus
+  * Komunikaty dla wszystkich known statusów
+  * Interface BiometricCallback działa poprawnie
+- ✅ Wszystkie testy: 66/66 passed (100%)
+
+**Uwagi techniczne:**
+- Static methods - łatwe użycie bez instancjonowania
+- Requires FragmentActivity (nie Activity) - wymaganie BiometricPrompt
+- Main thread executor dla callback'ów
+- setConfirmationRequired(true) - wymaga explicit confirmation po rozpoznaniu
+- Ready for future integration z CryptoManager (authenticated encryption)
+
+**Przyszłe użycie:**
+- Integracja w T-4.3 (UI dla eksportu/importu) - opcjonalna biometria przed operacjami
+- Możliwość wymagania biometrii przy każdym odczycie/zapisie notatki
+- Biometric-bound encryption keys (wymaga CryptoObject w BiometricPrompt)
 
 ### [TODO] T-4.3: UI dla Eksportu/Importu/Czyszczenia Danych
 **Opis:** Dodanie interfejsu użytkownika dla funkcjonalności zaimplementowanych w T-1.2 (eksport/import/clearAllData).
