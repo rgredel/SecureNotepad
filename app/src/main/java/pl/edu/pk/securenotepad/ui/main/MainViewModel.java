@@ -1,10 +1,13 @@
 package pl.edu.pk.securenotepad.ui.main;
 
+import android.net.Uri;
+
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
+import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -105,6 +108,94 @@ public class MainViewModel extends ViewModel {
                 noteStateLiveData.postValue(NoteState.success(""));
             } catch (Exception e) {
                 String errorMessage = "Nie udało się wyczyścić notatki: " + e.getMessage();
+                noteStateLiveData.postValue(NoteState.error(errorMessage));
+            }
+        });
+    }
+
+    /**
+     * Sprawdza czy notatka istnieje w storage.
+     *
+     * @return true jeśli notatka istnieje
+     */
+    public boolean noteExists() {
+        return repository.noteExists();
+    }
+
+    /**
+     * Eksportuje notatkę do pliku zabezpieczonego hasłem.
+     *
+     * @param password Hasło do zaszyfrowania (będzie wyczyszczone po użyciu)
+     * @param exportFile Plik docelowy eksportu
+     */
+    public void exportNote(@NonNull char[] password, @NonNull File exportFile) {
+        noteStateLiveData.postValue(NoteState.loading());
+
+        executorService.execute(() -> {
+            try {
+                repository.exportNote(password, exportFile);
+
+                // Wyczyść hasło z pamięci
+                java.util.Arrays.fill(password, '0');
+
+                // Odśwież stan (załaduj ponownie notatkę)
+                String content = repository.loadNote();
+                noteStateLiveData.postValue(NoteState.success(content));
+            } catch (Exception e) {
+                // Wyczyść hasło nawet w przypadku błędu
+                java.util.Arrays.fill(password, '0');
+
+                String errorMessage = "Eksport nie powiódł się: " + e.getMessage();
+                noteStateLiveData.postValue(NoteState.error(errorMessage));
+            }
+        });
+    }
+
+    /**
+     * Importuje notatkę z pliku zabezpieczonego hasłem.
+     *
+     * @param password Hasło do odszyfrowania (będzie wyczyszczone po użyciu)
+     * @param importFile Plik źródłowy importu
+     */
+    public void importNote(@NonNull char[] password, @NonNull File importFile) {
+        noteStateLiveData.postValue(NoteState.loading());
+
+        executorService.execute(() -> {
+            try {
+                repository.importNote(password, importFile);
+
+                // Wyczyść hasło z pamięci
+                java.util.Arrays.fill(password, '0');
+
+                // Załaduj zaimportowaną notatkę
+                String content = repository.loadNote();
+                noteStateLiveData.postValue(NoteState.success(content));
+            } catch (Exception e) {
+                // Wyczyść hasło nawet w przypadku błędu
+                java.util.Arrays.fill(password, '0');
+
+                String errorMessage = "Import nie powiódł się: " + e.getMessage();
+                if (e.getMessage() != null && e.getMessage().contains("decrypt")) {
+                    errorMessage = "Błędne hasło lub uszkodzony plik";
+                }
+                noteStateLiveData.postValue(NoteState.error(errorMessage));
+            }
+        });
+    }
+
+    /**
+     * Permanentnie czyści wszystkie dane aplikacji (notatka + klucz z Keystore).
+     * Ta operacja jest NIEODWRACALNA.
+     */
+    public void clearAllData() {
+        noteStateLiveData.postValue(NoteState.loading());
+
+        executorService.execute(() -> {
+            try {
+                repository.clearAllData();
+                noteStateLiveData.postValue(NoteState.success(""));
+            } catch (Exception e) {
+                String errorMessage = "Nie udało się wyczyścić danych: " + e.getMessage();
                 noteStateLiveData.postValue(NoteState.error(errorMessage));
             }
         });

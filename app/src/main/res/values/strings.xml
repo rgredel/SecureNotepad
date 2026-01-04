@@ -6,8 +6,38 @@
     <string name="btn_save">Zapisz</string>
     <string name="btn_clear">Wyczyść</string>
 
+    <!-- Menu -->
+    <string name="menu_export">Eksportuj notatkę</string>
+    <string name="menu_import">Importuj notatkę</string>
+    <string name="menu_clear_all">Wyczyść wszystkie dane</string>
+
+    <!-- Password Dialog -->
+    <string name="dialog_password_title">Wprowadź hasło</string>
+    <string name="dialog_password_subtitle">Hasło użyte do zabezpieczenia pliku</string>
+    <string name="hint_password">Hasło (min. 4 znaki)</string>
+    <string name="btn_confirm">Potwierdź</string>
+    <string name="btn_cancel">Anuluj</string>
+    <string name="error_password_too_short">Hasło musi mieć co najmniej 4 znaki</string>
+    <string name="show_password">Pokaż hasło</string>
+
+    <!-- Clear All Dialog -->
+    <string name="dialog_clear_all_title">Wyczyść wszystkie dane</string>
+    <string name="dialog_clear_all_message">Ta operacja jest NIEODWRACALNA.\n\nZostaną usunięte:\n• Zawartość notatki\n• Klucz szyfrowania\n\nNie będzie możliwości odzyskania danych.</string>
+    <string name="btn_clear_all">Wyczyść</string>
+
+    <!-- Export/Import -->
+    <string name="export_success">Notatka wyeksportowana pomyślnie</string>
+    <string name="import_success">Notatka zaimportowana pomyślnie</string>
+    <string name="clear_all_success">Wszystkie dane zostały usunięte</string>
+    <string name="export_no_note">Brak notatki do wyeksportowania</string>
+    <string name="export_file_name">notatka_backup.enc</string>
+
     <!-- Error messages -->
     <string name="error_load_failed">Nie udało się załadować notatki</string>
     <string name="error_save_failed">Nie udało się zapisać notatki</string>
     <string name="error_clear_failed">Nie udało się wyczyścić notatki</string>
+    <string name="error_export_failed">Eksport nie powiódł się</string>
+    <string name="error_import_failed">Import nie powiódł się</string>
+    <string name="error_import_wrong_password">Błędne hasło lub uszkodzony plik</string>
+    <string name="error_clear_all_failed">Nie udało się wyczyścić danych</string>
 </resources>
