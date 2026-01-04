@@ -37,7 +37,7 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Zaktualizowano konfigurację do Java 21
 **Git:** Zmergowano do `master` (commit: feat(T-1.1))
 
-### [DONE] T-1.2: Implementacja `CryptoManager` + Eksport/Import + ProGuard
+### [CLOSED] T-1.2: Implementacja `CryptoManager` + Eksport/Import + ProGuard
 **Opis:** Klasa do obsługi Android Keystore.
 **Wymagania Techniczne (Java):**
 - Plik: `data/crypto/CryptoManager.java`
@@ -399,6 +399,141 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 
 ### [TODO] T-4.2: Biometric Helper
 **Opis:** Klasa `ui/util/BiometricHelper.java` obsługująca `BiometricPrompt`.
+
+### [TODO] T-4.3: UI dla Eksportu/Importu/Czyszczenia Danych
+**Opis:** Dodanie interfejsu użytkownika dla funkcjonalności zaimplementowanych w T-1.2 (eksport/import/clearAllData).
+
+**User Story:**
+*   **Jako** użytkownik
+*   **Chcę** mieć przyciski do eksportowania, importowania i czyszczenia notatek
+*   **Aby** zarządzać danymi aplikacji przez interfejs graficzny.
+
+**Kryteria akceptacji:**
+1.  **Menu w MainActivity** z opcjami:
+    *   "Eksportuj notatkę" - otwiera dialog z hasłem, zapisuje plik
+    *   "Importuj notatkę" - otwiera file picker, prosi o hasło, importuje
+    *   "Wyczyść wszystkie dane" - dialog potwierdzenia, wywołuje clearAllData()
+2.  **Dialog hasła** (`PasswordDialog.java`):
+    *   Pole EditText z inputType="textPassword"
+    *   Opcjonalnie: "Pokaż hasło" (toggle visibility)
+    *   Walidacja: minimum 4 znaki
+    *   Callback z char[] (bezpieczeństwo - można wyczyścić z pamięci)
+3.  **Dialog potwierdzenia** dla "Wyczyść wszystko":
+    *   Wyraźne ostrzeżenie o nieodwracalności operacji
+    *   "Anuluj" i "Wyczyść" (czerwony przycisk)
+4.  **File Picker** dla importu:
+    *   Intent z ACTION_OPEN_DOCUMENT
+    *   Filtr MIME: application/octet-stream lub */*
+    *   Obsługa wyniku w onActivityResult/ActivityResultLauncher
+5.  **Progress & Error handling**:
+    *   ProgressDialog podczas długich operacji
+    *   Toast z komunikatami sukcesu/błędu
+    *   Obsługa błędów: błędne hasło, brak pliku, błąd I/O
+
+**Podział na zadania:**
+
+#### T-4.3.1: Menu Options w MainActivity
+**Akcja:**
+- Utworzyć `res/menu/main_menu.xml`:
+  * Item: "Eksportuj notatkę" (id: menu_export)
+  * Item: "Importuj notatkę" (id: menu_import)
+  * Item: "Wyczyść wszystkie dane" (id: menu_clear_all, w submenu lub na końcu)
+- W `MainActivity.onCreateOptionsMenu()` - inflate menu
+- W `MainActivity.onOptionsItemSelected()` - obsługa kliknięć
+- Metody: `showExportDialog()`, `showImportFilePicker()`, `showClearAllDialog()`
+
+#### T-4.3.2: PasswordDialog
+**Akcja:**
+- Utworzyć `ui/util/PasswordDialog.java` (extends DialogFragment lub AlertDialog):
+  * Layout z EditText (inputType="textPassword")
+  * CheckBox "Pokaż hasło" (toggle visibility)
+  * Walidacja: minimum 4 znaki
+  * Callback interface: `onPasswordEntered(char[] password)`
+  * Metoda `clearPassword()` - Arrays.fill(password, '0') po użyciu
+- Stringi w `strings.xml`: dialog_password_title, hint_password, btn_confirm, error_password_too_short
+- Testy: UI test weryfikujący walidację
+
+#### T-4.3.3: Eksport - File Selection & Save
+**Akcja:**
+- Metoda `MainActivity.startExportFlow()`:
+  1. Sprawdź czy notatka istnieje (`viewModel.noteExists()`)
+  2. Pokaż PasswordDialog
+  3. Po otrzymaniu hasła: pokaż file picker (ACTION_CREATE_DOCUMENT)
+  4. onActivityResult: wywołaj `viewModel.exportNote(password, uri)`
+- W `MainViewModel.exportNote(char[] password, Uri uri)`:
+  * ExecutorService - operacja w tle
+  * `repository.exportNote(password, file)` + obsługa ParcelFileDescriptor
+  * LiveData state: loading → success/error
+- Dodać permission do Manifest (jeśli potrzebne dla storage)
+
+#### T-4.3.4: Import - File Picker & Password
+**Akcja:**
+- Metoda `MainActivity.startImportFlow()`:
+  1. Pokaż file picker (ACTION_OPEN_DOCUMENT, MIME: */*)
+  2. onActivityResult: zapisz URI
+  3. Pokaż PasswordDialog
+  4. Po otrzymaniu hasła: wywołaj `viewModel.importNote(password, uri)`
+- W `MainViewModel.importNote(char[] password, Uri uri)`:
+  * ExecutorService - operacja w tle
+  * Konwersja URI → InputStream → repository.importNote()
+  * LiveData state: loading → success (z treścią notatki) / error
+  * Po sukcesie: automatyczne załadowanie zaimportowanej notatki do EditText
+
+#### T-4.3.5: Czyszczenie Danych - Confirmation Dialog
+**Akcja:**
+- Metoda `MainActivity.showClearAllDialog()`:
+  * AlertDialog z komunikatem ostrzeżenia (bold/red text)
+  * "Ta operacja jest NIEODWRACALNA. Wszystkie dane zostaną usunięte."
+  * Przyciski: "Anuluj" (neutral) i "Wyczyść" (negative, czerwony)
+  * Po potwierdzeniu: `viewModel.clearAllData()`
+- W `MainViewModel.clearAllData()`:
+  * ExecutorService - operacja w tle
+  * `repository.clearAllData()` (usuwa notatkę + klucz z Keystore)
+  * LiveData state: loading → success (pusta notatka) / error
+  * Po sukcesie: EditText wyczyszczony
+- Stringi w `strings.xml`: dialog_clear_all_title, dialog_clear_all_message, btn_clear_all
+- Test UI: weryfikacja dialogu i efektu czyszczenia
+
+#### T-4.3.6: Integracja i Testy E2E
+**Akcja:**
+- Testy instrumentowane (`MainActivityExportImportTest.java`):
+  * Test flow: save → export → clear → import → verify (pełny round-trip)
+  * Test błędnego hasła przy imporcie
+  * Test anulowania w dialogach
+  * Test walidacji hasła (za krótkie)
+- UI Tests z Espresso:
+  * Kliknięcie menu items
+  * Wypełnianie PasswordDialog
+  * Weryfikacja Toastów (sukces/błąd)
+- Obsługa edge cases:
+  * Eksport bez notatki (błąd)
+  * Import uszkodzonego pliku (błąd)
+  * Czyszczenie gdy brak danych (OK, no-op)
+
+**Definition of Done:**
+- ✅ Menu w MainActivity z 3 opcjami
+- ✅ PasswordDialog z walidacją i toggle visibility
+- ✅ File picker działa (eksport/import)
+- ✅ Eksport zapisuje zaszyfrowany plik do wybranej lokalizacji
+- ✅ Import odczytuje plik i poprawnie deszyfruje (z hasłem)
+- ✅ Czyszczenie usuwa dane i klucz po potwierdzeniu
+- ✅ Progress indicators podczas operacji
+- ✅ Toast messages dla sukcesu/błędu
+- ✅ Testy E2E (minimum 5 scenariuszy)
+- ✅ Kod zgodny z Clean Code i MVVM
+- ✅ Wszystkie testy przechodzą (100%)
+
+**Zależności:**
+- Wymaga T-1.2 (backend już zaimplementowany ✅)
+- Opcjonalnie: T-4.1 (FLAG_SECURE już zaimplementowany ✅)
+- Nice to have: T-4.2 (BiometricPrompt dla dodatkowej ochrony)
+
+**Uwagi techniczne:**
+- char[] zamiast String dla hasła - można wyczyścić z pamięci (Arrays.fill)
+- Uri zamiast File path - współpraca z Scoped Storage (Android 10+)
+- ContentResolver.openFileDescriptor() dla dostępu do wybranego pliku
+- PasswordDialog może być reużywalny (eksport i import)
+- Confirmation dialog dla clearAll - zapobiega przypadkowemu usunięciu
 
 ---
 
