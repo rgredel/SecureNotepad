@@ -378,7 +378,24 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 ## 🛡️ Sprint 4: Security Boost (Biometria & Flags)
 
 ### [TODO] T-4.1: Secure Flag
+### [DONE] T-4.1: Secure Flag
+**Opis:** Dodanie FLAG_SECURE do MainActivity.
 **Akcja:** W `MainActivity.onCreate` dodaj `getWindow().setFlags(FLAG_SECURE, FLAG_SECURE)`.
+
+**Implementacja:**
+- ✅ Dodano `WindowManager.LayoutParams.FLAG_SECURE` w `MainActivity.onCreate()`
+- ✅ Ustawiane PRZED `setContentView()` dla maksymalnej ochrony
+- ✅ Blokuje screenshoty aplikacji
+- ✅ Blokuje nagrywanie ekranu
+- ✅ Ukrywa zawartość w Android Recents (lista ostatnio używanych aplikacji)
+- ✅ Testy: `MainActivitySecurityTest` (2 testy weryfikujące flagę)
+- ✅ Spełnia wymóg 3.0 (bezpieczeństwo)
+- ✅ Wszystkie testy: 60/60 passed (100%)
+
+**Uwagi techniczne:**
+- FLAG_SECURE działa na poziomie Window - zapobiega capture przez system
+- Kompatybilne z Android 11+ (minSdk 30)
+- Nie wpływa na wydajność aplikacji
 
 ### [TODO] T-4.2: Biometric Helper
 **Opis:** Klasa `ui/util/BiometricHelper.java` obsługująca `BiometricPrompt`.

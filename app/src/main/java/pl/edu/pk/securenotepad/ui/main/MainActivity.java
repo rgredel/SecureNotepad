@@ -2,6 +2,7 @@ package pl.edu.pk.securenotepad.ui.main;
 
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ProgressBar;
@@ -27,6 +28,14 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Włączenie FLAG_SECURE - zapobiega screenshotom, nagrywaniu ekranu
+        // i ukrywa zawartość w Android Recents (lista ostatnio używanych aplikacji)
+        getWindow().setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        );
+
         setContentView(R.layout.activity_main);
 
         initViews();
