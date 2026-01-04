@@ -50,6 +50,9 @@ public class MainActivity extends AppCompatActivity {
     // Tymczasowe hasło do eksportu (przechowywane między callback'ami)
     private char[] pendingExportPassword = null;
 
+    // Sprint 6: ID notatki do edycji (null = nowa notatka)
+    private String noteId = null;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -66,6 +69,9 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
 
+        // Sprint 6: Odbierz NOTE_ID z intenta
+        extractNoteIdFromIntent();
+
         initActivityResultLaunchers();
         initViews();
         initViewModel();
@@ -76,6 +82,17 @@ public class MainActivity extends AppCompatActivity {
         requireBiometricAuthenticationForLoad();
     }
     
+    /**
+     * Sprawdza intent i wyciąga NOTE_ID (dla edycji istniejącej notatki).
+     * Jeśli nie ma NOTE_ID - tworzymy nową notatkę.
+     */
+    private void extractNoteIdFromIntent() {
+        Intent intent = getIntent();
+        if (intent != null && intent.hasExtra("NOTE_ID")) {
+            noteId = intent.getStringExtra("NOTE_ID");
+        }
+    }
+
     private void initActivityResultLaunchers() {
         // Launcher dla eksportu (CREATE_DOCUMENT)
         // MIME type: application/octet-stream (ogólny format binarny)
@@ -114,6 +131,9 @@ public class MainActivity extends AppCompatActivity {
     private void initViewModel() {
         MainViewModelFactory factory = new MainViewModelFactory(this);
         viewModel = new ViewModelProvider(this, factory).get(MainViewModel.class);
+
+        // Sprint 6: Przekaż noteId do ViewModel
+        viewModel.setNoteId(noteId);
     }
     
     private void setupObservers() {

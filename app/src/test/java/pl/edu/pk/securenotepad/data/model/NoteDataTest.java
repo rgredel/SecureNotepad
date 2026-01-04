@@ -55,10 +55,16 @@ public class NoteDataTest {
 
     @Test
     public void testEquals_sameContent_returnsTrue() {
-        NoteData note1 = new NoteData("Same content");
-        NoteData note2 = new NoteData("Same content");
+        NoteData note1 = new NoteData();
+        note1.setContent("Same content");
+        note1.setTitle("Title");
 
-        assertEquals("Notes with same content should be equal", note1, note2);
+        NoteData note2 = new NoteData();
+        note2.setId(note1.getId()); // Ten sam ID
+        note2.setContent("Same content");
+        note2.setTitle("Title");
+
+        assertEquals("Notes with same ID should be equal", note1, note2);
     }
 
     @Test
@@ -78,23 +84,34 @@ public class NoteDataTest {
 
     @Test
     public void testHashCode_sameContent_returnsSameHashCode() {
-        NoteData note1 = new NoteData("Same content");
-        NoteData note2 = new NoteData("Same content");
+        NoteData note1 = new NoteData();
+        note1.setContent("Same content");
+        note1.setTitle("Title");
 
-        assertEquals("Notes with same content should have same hash code",
+        NoteData note2 = new NoteData();
+        note2.setId(note1.getId()); // Ten sam ID
+        note2.setContent("Same content");
+        note2.setTitle("Title");
+
+        assertEquals("Notes with same ID should have same hash code",
                      note1.hashCode(), note2.hashCode());
     }
 
     @Test
     public void testToString_containsContent() {
         String content = "Test content";
-        NoteData note = new NoteData(content);
+        NoteData note = new NoteData();
+        note.setContent(content);
+        note.setTitle("Test Title");
 
         String result = note.toString();
 
         assertNotNull("toString should not return null", result);
-        assertEquals("toString should contain content",
-                     "NoteData{content='" + content + "'}", result);
+        // Sprawdź, czy zawiera kluczowe elementy
+        assert result.contains("NoteData{");
+        assert result.contains("id=");
+        assert result.contains("title='Test Title'");
+        assert result.contains("content.length=" + content.length());
     }
 }
 

@@ -11,18 +11,24 @@ import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import pl.edu.pk.securenotepad.data.model.NoteData;
 import pl.edu.pk.securenotepad.data.repository.NoteRepository;
 
 /**
  * ViewModel dla ekranu głównego aplikacji.
  * Zarządza stanem UI i koordynuje operacje na NoteRepository.
  * Wszystkie operacje I/O wykonywane są w tle (ExecutorService).
+ *
+ * Sprint 6: Rozszerzone o obsługę wielu notatek (noteId).
  */
 public class MainViewModel extends ViewModel {
 
     private final NoteRepository repository;
     private final ExecutorService executorService;
     private final MutableLiveData<NoteState> noteStateLiveData;
+
+    // Sprint 6: ID aktualnie edytowanej notatki (null = nowa notatka)
+    private String currentNoteId = null;
 
     /**
      * Konstruktor ViewModelu.
@@ -34,6 +40,24 @@ public class MainViewModel extends ViewModel {
         this.repository = repository;
         this.executorService = Executors.newSingleThreadExecutor();
         this.noteStateLiveData = new MutableLiveData<>(NoteState.initial());
+    }
+
+    /**
+     * Ustawia ID notatki do edycji.
+     *
+     * @param noteId ID notatki (null = nowa notatka)
+     */
+    public void setNoteId(String noteId) {
+        this.currentNoteId = noteId;
+    }
+
+    /**
+     * Zwraca ID aktualnej notatki.
+     *
+     * @return ID notatki lub null jeśli nowa notatka
+     */
+    public String getCurrentNoteId() {
+        return currentNoteId;
     }
 
     /**
@@ -49,6 +73,7 @@ public class MainViewModel extends ViewModel {
 
     /**
      * Ładuje notatkę z storage w tle.
+     * Sprint 6: Jeśli currentNoteId == null, tworzy nową notatkę.
      * Ustawia stan na loading, następnie success lub error.
      */
     public void loadNote() {
@@ -56,13 +81,21 @@ public class MainViewModel extends ViewModel {
 
         executorService.execute(() -> {
             try {
-                if (!repository.noteExists()) {
+                if (currentNoteId == null) {
+                    // Nowa notatka - utwórz pustą
+                    NoteData newNote = repository.createNote();
+                    currentNoteId = newNote.getId();
                     noteStateLiveData.postValue(NoteState.success(""));
                     return;
                 }
 
-                String content = repository.loadNote();
-                noteStateLiveData.postValue(NoteState.success(content));
+                // Załaduj istniejącą notatkę
+                NoteData note = repository.getNote(currentNoteId);
+                if (note == null) {
+                    noteStateLiveData.postValue(NoteState.error("Notatka nie istnieje"));
+                    return;
+                }
+                noteStateLiveData.postValue(NoteState.success(note.getContent()));
             } catch (Exception e) {
                 String errorMessage = "Nie udało się załadować notatki: " + e.getMessage();
                 noteStateLiveData.postValue(NoteState.error(errorMessage));
@@ -72,6 +105,7 @@ public class MainViewModel extends ViewModel {
 
     /**
      * Zapisuje notatkę do storage w tle.
+     * Sprint 6: Używa NoteData z currentNoteId.
      * Ustawia stan na loading podczas zapisu.
      *
      * @param text Treść notatki do zapisania
@@ -82,11 +116,29 @@ public class MainViewModel extends ViewModel {
             return;
         }
 
+        if (currentNoteId == null) {
+            noteStateLiveData.postValue(NoteState.error("Brak ID notatki - najpierw załaduj notatkę"));
+            return;
+        }
+
         noteStateLiveData.postValue(NoteState.loading());
 
         executorService.execute(() -> {
             try {
-                repository.saveNote(text);
+                // Załaduj istniejącą notatkę lub utwórz nową
+                NoteData note = repository.getNote(currentNoteId);
+                if (note == null) {
+                    note = new NoteData();
+                    note.setId(currentNoteId);
+                }
+
+                // Wyciągnij tytuł z pierwszej linii (max 50 znaków)
+                String title = extractTitle(text);
+
+                note.setTitle(title);
+                note.setContent(text);
+
+                repository.saveNote(note);
                 noteStateLiveData.postValue(NoteState.success(text));
             } catch (Exception e) {
                 String errorMessage = "Nie udało się zapisać notatki: " + e.getMessage();
@@ -96,15 +148,41 @@ public class MainViewModel extends ViewModel {
     }
 
     /**
+     * Wyciąga tytuł z treści notatki (pierwsza linia, max 50 znaków).
+     */
+    private String extractTitle(String content) {
+        if (content == null || content.trim().isEmpty()) {
+            return "Nowa notatka";
+        }
+
+        String firstLine = content.split("\n")[0].trim();
+        if (firstLine.isEmpty()) {
+            return "Nowa notatka";
+        }
+
+        if (firstLine.length() > 50) {
+            return firstLine.substring(0, 47) + "...";
+        }
+
+        return firstLine;
+    }
+
+    /**
      * Czyści notatkę (usuwa z storage) w tle.
+     * Sprint 6: Usuwa notatkę po noteId.
      * Po pomyślnym usunięciu ustawia pusty stan success.
      */
     public void clearNote() {
+        if (currentNoteId == null) {
+            noteStateLiveData.postValue(NoteState.error("Brak ID notatki"));
+            return;
+        }
+
         noteStateLiveData.postValue(NoteState.loading());
 
         executorService.execute(() -> {
             try {
-                repository.deleteNote();
+                repository.deleteNote(currentNoteId);
                 noteStateLiveData.postValue(NoteState.success(""));
             } catch (Exception e) {
                 String errorMessage = "Nie udało się wyczyścić notatki: " + e.getMessage();
