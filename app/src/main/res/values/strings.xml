@@ -9,6 +9,7 @@
     <!-- Menu -->
     <string name="menu_export">Eksportuj notatkę</string>
     <string name="menu_import">Importuj notatkę</string>
+    <string name="menu_share">Udostępnij</string>
     <string name="menu_clear_all">Wyczyść wszystkie dane</string>
 
     <!-- Password Dialog -->

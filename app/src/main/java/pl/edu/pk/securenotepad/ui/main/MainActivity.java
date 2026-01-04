@@ -308,7 +308,10 @@ public class MainActivity extends AppCompatActivity {
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
 
-        if (id == R.id.menu_export) {
+        if (id == R.id.menu_share) {
+            shareNote();
+            return true;
+        } else if (id == R.id.menu_export) {
             showExportDialog();
             return true;
         } else if (id == R.id.menu_import) {
@@ -445,5 +448,35 @@ public class MainActivity extends AppCompatActivity {
             })
             .setNegativeButton(R.string.btn_cancel, null)
             .show();
+    }
+
+    // T-7.2: Udostępnianie notatki przez Android Share Sheet
+    private void shareNote() {
+        String noteContent = etNoteContent.getText().toString();
+
+        if (noteContent.isEmpty()) {
+            Toast.makeText(this, "Notatka jest pusta", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Wyciągnij tytuł z pierwszej linii
+        String title = "Notatka";
+        String[] lines = noteContent.split("\n");
+        if (lines.length > 0 && !lines[0].trim().isEmpty()) {
+            title = lines[0].trim();
+            if (title.length() > 50) {
+                title = title.substring(0, 47) + "...";
+            }
+        }
+
+        // Utwórz Intent do udostępniania
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType("text/plain");
+        shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+        shareIntent.putExtra(Intent.EXTRA_TEXT, noteContent);
+
+        // Pokaż chooser
+        Intent chooser = Intent.createChooser(shareIntent, "Udostępnij notatkę przez");
+        startActivity(chooser);
     }
 }
