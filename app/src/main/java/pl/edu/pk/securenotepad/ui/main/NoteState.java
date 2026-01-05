@@ -7,33 +7,49 @@ public class NoteState {
     private final String noteContent;
     @Nullable
     private final String error;
-    public NoteState(boolean isLoading, @Nullable String noteContent, @Nullable String error) {
+    private final boolean justSaved; // Fix #3: Flaga dla feedback po zapisie
+
+    public NoteState(boolean isLoading, @Nullable String noteContent, @Nullable String error, boolean justSaved) {
         this.isLoading = isLoading;
         this.noteContent = noteContent;
         this.error = error;
+        this.justSaved = justSaved;
     }
+
     @NonNull
     public static NoteState initial() {
-        return new NoteState(false, null, null);
+        return new NoteState(false, null, null, false);
     }
+
     @NonNull
     public static NoteState loading() {
-        return new NoteState(true, null, null);
+        return new NoteState(true, null, null, false);
     }
+
     @NonNull
     public static NoteState success(@NonNull String content) {
         if (content == null) {
             throw new IllegalArgumentException("Content cannot be null in success state");
         }
-        return new NoteState(false, content, null);
+        return new NoteState(false, content, null, false);
     }
+
+    @NonNull
+    public static NoteState successSaved(@NonNull String content) {
+        if (content == null) {
+            throw new IllegalArgumentException("Content cannot be null in success state");
+        }
+        return new NoteState(false, content, null, true);
+    }
+
     @NonNull
     public static NoteState error(@NonNull String errorMessage) {
         if (errorMessage == null || errorMessage.trim().isEmpty()) {
             throw new IllegalArgumentException("Error message cannot be null or empty");
         }
-        return new NoteState(false, null, errorMessage);
+        return new NoteState(false, null, errorMessage, false);
     }
+
     @NonNull
     public static NoteState errorWithContent(@NonNull String errorMessage, @NonNull String preservedContent) {
         if (errorMessage == null || errorMessage.trim().isEmpty()) {
@@ -42,7 +58,7 @@ public class NoteState {
         if (preservedContent == null) {
             throw new IllegalArgumentException("Preserved content cannot be null");
         }
-        return new NoteState(false, preservedContent, errorMessage);
+        return new NoteState(false, preservedContent, errorMessage, false);
     }
     public boolean isLoading() {
         return isLoading;
@@ -60,6 +76,10 @@ public class NoteState {
     }
     public boolean hasContent() {
         return noteContent != null;
+    }
+
+    public boolean isJustSaved() {
+        return justSaved;
     }
     @Override
     public boolean equals(Object o) {

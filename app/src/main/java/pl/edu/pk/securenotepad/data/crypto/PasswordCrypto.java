@@ -1,5 +1,6 @@
 package pl.edu.pk.securenotepad.data.crypto;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -8,8 +9,6 @@ import java.security.SecureRandom;
 import java.security.spec.KeySpec;
 
 import javax.crypto.Cipher;
-import javax.crypto.CipherInputStream;
-import javax.crypto.CipherOutputStream;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
@@ -36,13 +35,7 @@ public class PasswordCrypto {
 
     /**
      * Szyfruje dane przy użyciu hasła.
-     * Format: [32B salt][12B IV][encrypted data][16B GCM tag]
-     *
-     * @param password Hasło użytkownika
-     * @param inputStream Strumień z danymi do zaszyfrowania
-     * @param outputStream Strumień wyjściowy
-     * @throws GeneralSecurityException Błąd kryptograficzny
-     * @throws IOException Błąd I/O
+     * Format: [32B salt][12B IV][encrypted data + GCM tag]
      */
     public static void encrypt(char[] password, InputStream inputStream, OutputStream outputStream)
             throws GeneralSecurityException, IOException {
@@ -50,6 +43,15 @@ public class PasswordCrypto {
         if (password == null || password.length == 0) {
             throw new IllegalArgumentException("Password cannot be null or empty");
         }
+
+        // Read all input data first
+        ByteArrayOutputStream inputBuffer = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int bytesRead;
+        while ((bytesRead = inputStream.read(buffer)) != -1) {
+            inputBuffer.write(buffer, 0, bytesRead);
+        }
+        byte[] plaintext = inputBuffer.toByteArray();
 
         // Generate random salt
         byte[] salt = new byte[SALT_LENGTH];
@@ -59,38 +61,28 @@ public class PasswordCrypto {
         // Derive key from password using PBKDF2
         SecretKey key = deriveKey(password, salt);
 
+        // Generate random IV
+        byte[] iv = new byte[GCM_IV_LENGTH];
+        random.nextBytes(iv);
+
         // Initialize cipher
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-        cipher.init(Cipher.ENCRYPT_MODE, key);
+        GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+        cipher.init(Cipher.ENCRYPT_MODE, key, gcmSpec);
 
-        byte[] iv = cipher.getIV();
-        if (iv.length != GCM_IV_LENGTH) {
-            throw new GeneralSecurityException("IV length must be " + GCM_IV_LENGTH + " bytes");
-        }
+        // Encrypt using doFinal (includes GCM tag!)
+        byte[] ciphertext = cipher.doFinal(plaintext);
 
-        // Write salt and IV to output
+        // Write: salt + IV + ciphertext (with tag)
         outputStream.write(salt);
         outputStream.write(iv);
-
-        // Encrypt data
-        try (CipherOutputStream cipherOutputStream = new CipherOutputStream(outputStream, cipher)) {
-            byte[] buffer = new byte[8192];
-            int bytesRead;
-            while ((bytesRead = inputStream.read(buffer)) != -1) {
-                cipherOutputStream.write(buffer, 0, bytesRead);
-            }
-        }
+        outputStream.write(ciphertext);
+        outputStream.flush();
     }
 
     /**
      * Odszyfrowuje dane przy użyciu hasła.
      * Odczytuje salt i IV z początku strumienia.
-     *
-     * @param password Hasło użytkownika
-     * @param inputStream Strumień z zaszyfrowanymi danymi
-     * @param outputStream Strumień wyjściowy
-     * @throws GeneralSecurityException Błąd kryptograficzny (np. błędne hasło)
-     * @throws IOException Błąd I/O
      */
     public static void decrypt(char[] password, InputStream inputStream, OutputStream outputStream)
             throws GeneralSecurityException, IOException {
@@ -113,6 +105,15 @@ public class PasswordCrypto {
             throw new IOException("Failed to read IV from encrypted data");
         }
 
+        // Read all remaining data (ciphertext + tag)
+        ByteArrayOutputStream ciphertextBuffer = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int bytesRead;
+        while ((bytesRead = inputStream.read(buffer)) != -1) {
+            ciphertextBuffer.write(buffer, 0, bytesRead);
+        }
+        byte[] ciphertext = ciphertextBuffer.toByteArray();
+
         // Derive key from password using the same salt
         SecretKey key = deriveKey(password, salt);
 
@@ -121,23 +122,15 @@ public class PasswordCrypto {
         GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
         cipher.init(Cipher.DECRYPT_MODE, key, gcmSpec);
 
-        // Decrypt data
-        try (CipherInputStream cipherInputStream = new CipherInputStream(inputStream, cipher)) {
-            byte[] buffer = new byte[8192];
-            int bytesRead;
-            while ((bytesRead = cipherInputStream.read(buffer)) != -1) {
-                outputStream.write(buffer, 0, bytesRead);
-            }
-        }
+        // Decrypt using doFinal (verifies GCM tag!)
+        byte[] plaintext = cipher.doFinal(ciphertext);
+
+        outputStream.write(plaintext);
+        outputStream.flush();
     }
 
     /**
      * Derywuje klucz kryptograficzny z hasła przy użyciu PBKDF2.
-     *
-     * @param password Hasło użytkownika
-     * @param salt Sól (losowa dla każdego szyfrowania)
-     * @return Klucz AES-256
-     * @throws GeneralSecurityException Błąd derywacji klucza
      */
     private static SecretKey deriveKey(char[] password, byte[] salt)
             throws GeneralSecurityException {

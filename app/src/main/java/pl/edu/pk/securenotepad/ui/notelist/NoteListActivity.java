@@ -1,13 +1,18 @@
 package pl.edu.pk.securenotepad.ui.notelist;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
@@ -16,12 +21,17 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+
 import pl.edu.pk.securenotepad.R;
 import pl.edu.pk.securenotepad.data.model.NoteData;
 import pl.edu.pk.securenotepad.security.SecurityCheckResult;
 import pl.edu.pk.securenotepad.security.SecurityChecker;
 import pl.edu.pk.securenotepad.ui.main.MainActivity;
 import pl.edu.pk.securenotepad.ui.main.MainViewModelFactory;
+import pl.edu.pk.securenotepad.ui.util.PasswordDialog;
 
 /**
  * NoteListActivity - ekran główny z listą notatek.
@@ -38,6 +48,9 @@ public class NoteListActivity extends AppCompatActivity implements NotesAdapter.
 
     private NoteListViewModel viewModel;
     private NotesAdapter adapter;
+
+    // Import launcher
+    private ActivityResultLauncher<String[]> importFileLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +72,7 @@ public class NoteListActivity extends AppCompatActivity implements NotesAdapter.
         setupRecyclerView();
         setupListeners();
         setupObservers();
+        initImportLauncher();
 
         // Załaduj notatki
         viewModel.loadNotes();
@@ -69,6 +83,15 @@ public class NoteListActivity extends AppCompatActivity implements NotesAdapter.
         tvEmptyState = findViewById(R.id.tv_empty_state);
         progressBar = findViewById(R.id.progress_bar);
         fabAddNote = findViewById(R.id.fab_add_note);
+
+        // Fix #1: Ustaw toolbar jako ActionBar (usuń podwójny header)
+        androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.toolbar);
+        setSupportActionBar(toolbar);
+
+        // Ustaw tytuł
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setTitle(R.string.app_name);
+        }
     }
 
     private void initViewModel() {
@@ -177,5 +200,146 @@ public class NoteListActivity extends AppCompatActivity implements NotesAdapter.
         // Odśwież listę po powrocie z edycji notatki
         viewModel.loadNotes();
     }
-}
 
+    private void initImportLauncher() {
+        importFileLauncher = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(),
+            uri -> {
+                if (uri != null) {
+                    askPasswordForImport(uri);
+                }
+            }
+        );
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_note_list, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        int id = item.getItemId();
+
+        if (id == R.id.menu_import) {
+            showImportFilePicker();
+            return true;
+        } else if (id == R.id.menu_clear_all) {
+            showClearAllDialog();
+            return true;
+        }
+
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void showImportFilePicker() {
+        importFileLauncher.launch(new String[]{"*/*"});
+    }
+
+    private void askPasswordForImport(Uri uri) {
+        PasswordDialog dialog = PasswordDialog.newInstance(
+            getString(R.string.menu_import),
+            getString(R.string.dialog_password_subtitle),
+            new PasswordDialog.PasswordCallback() {
+                @Override
+                public void onPasswordEntered(char[] password) {
+                    performImport(uri, password);
+                }
+
+                @Override
+                public void onPasswordCancelled() {
+                    // Użytkownik anulował
+                }
+            }
+        );
+        dialog.show(getSupportFragmentManager(), "PasswordDialog");
+    }
+
+    private void performImport(Uri uri, char[] password) {
+        new Thread(() -> {
+            File tempFile = null;
+            try {
+                // Konwersja Uri → File (tymczasowy plik)
+                tempFile = new File(getCacheDir(), "temp_import.enc");
+                
+                // Usuń stary plik jeśli istnieje
+                if (tempFile.exists()) {
+                    tempFile.delete();
+                }
+
+                // Skopiuj z Uri do tymczasowego pliku
+                InputStream in = getContentResolver().openInputStream(uri);
+                if (in == null) {
+                    runOnUiThread(() -> Toast.makeText(this, "Nie można otworzyć pliku", Toast.LENGTH_SHORT).show());
+                    return;
+                }
+
+                FileOutputStream out = new FileOutputStream(tempFile);
+                byte[] buffer = new byte[8192];
+                int bytesRead;
+                while ((bytesRead = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, bytesRead);
+                }
+                out.flush(); // Wymuszenie zapisu
+                out.close();
+                in.close();
+
+                // Sprawdź czy plik został skopiowany
+                if (!tempFile.exists()) {
+                    final String error = "Plik tymczasowy nie został utworzony";
+                    runOnUiThread(() -> Toast.makeText(this, error, Toast.LENGTH_SHORT).show());
+                    return;
+                }
+                
+                if (tempFile.length() == 0) {
+                    final String error = "Plik jest pusty (0 bytes)";
+                    runOnUiThread(() -> Toast.makeText(this, error, Toast.LENGTH_SHORT).show());
+                    return;
+                }
+
+
+                // Importuj przez repository
+                pl.edu.pk.securenotepad.data.repository.NoteRepository repo =
+                    new pl.edu.pk.securenotepad.data.repository.NoteRepository(this);
+
+                String newNoteId = repo.importNoteAsNew(password, tempFile);
+
+                // Wyczyść hasło
+                java.util.Arrays.fill(password, '0');
+
+                // Usuń tymczasowy plik
+                tempFile.delete();
+
+                runOnUiThread(() -> {
+                    Toast.makeText(this, R.string.import_success, Toast.LENGTH_SHORT).show();
+                    viewModel.loadNotes(); // Odśwież listę
+                });
+            } catch (Exception e) {
+                // Wyczyść hasło nawet w przypadku błędu
+                java.util.Arrays.fill(password, '0');
+
+                final String errorMsg = getString(R.string.error_import_failed) + ": " + e.getMessage();
+
+                runOnUiThread(() -> Toast.makeText(this, errorMsg, Toast.LENGTH_LONG).show());
+                
+                // Spróbuj usunąć temp file
+                if (tempFile != null && tempFile.exists()) {
+                    tempFile.delete();
+                }
+            }
+        }).start();
+    }
+
+    private void showClearAllDialog() {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_clear_all_title)
+            .setMessage(R.string.dialog_clear_all_message)
+            .setPositiveButton(R.string.btn_clear_all, (dialog, which) -> {
+                // TODO: Zaimplementuj czyszczenie wszystkich notatek
+                Toast.makeText(this, "Funkcja w budowie", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show();
+    }
+}

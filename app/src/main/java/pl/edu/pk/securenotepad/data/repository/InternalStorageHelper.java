@@ -12,7 +12,7 @@ import java.io.IOException;
  * Klasa pomocnicza do operacji na plikach w internal storage Androida.
  * Wykorzystuje Context.openFileOutput/Input do bezpiecznego zapisu w przestrzeni aplikacji.
  */
-public class FileHelper {
+public class InternalStorageHelper {
 
     private static final int BUFFER_SIZE = 8192;
 

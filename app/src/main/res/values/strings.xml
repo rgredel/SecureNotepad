@@ -2,7 +2,7 @@
     <string name="app_name">Bezpieczny Notatnik</string>
 
     <!-- Main Activity -->
-    <string name="hint_note_content">Wprowadź treść notatki…</string>
+    <string name="hint_note_content">Pierwsza linia = tytuł notatki\n\nWpisz treść…</string>
     <string name="btn_save">Zapisz</string>
     <string name="btn_clear">Wyczyść</string>
 
@@ -51,4 +51,23 @@
     <!-- Sprint 7: Auto-save -->
     <string name="auto_saved">Zapisano automatycznie</string>
     <string name="saving">Zapisywanie…</string>
+    <string name="note_saved">Notatka zapisana</string>
+
+    <!-- Biometric -->
+    <string name="biometric_title">Uwierzytelnienie wymagane</string>
+    <string name="biometric_subtitle_load">Potwierdź swoją tożsamość aby odczytać notatkę</string>
+    <string name="biometric_subtitle_save">Potwierdź swoją tożsamość aby zapisać notatkę</string>
+    <string name="biometric_description">Użyj odcisku palca lub innej metody biometrycznej</string>
+    <string name="biometric_error">Błąd uwierzytelnienia</string>
+    <string name="save_cancelled">Zapis anulowany</string>
+
+    <!-- Security -->
+    <string name="security_warning_title">⚠️ Ostrzeżenie bezpieczeństwa</string>
+    <string name="security_warning_message">Twoje urządzenie nie jest bezpieczne bo:\n\n%1$s\n\nAplikacja może działać niestabilnie lub być podatna na ataki.\n\nKontynuujesz na własne ryzyko.</string>
+    <string name="security_warning_accept">Rozumiem ryzyko</string>
+
+    <!-- Share -->
+    <string name="share_empty_note">Notatka jest pusta</string>
+    <string name="share_chooser_title">Udostępnij notatkę przez</string>
+    <string name="default_note_title">Notatka</string>
 </resources>

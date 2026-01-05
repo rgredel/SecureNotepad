@@ -20,7 +20,7 @@ import pl.edu.pk.securenotepad.data.model.NoteData;
 
 /**
  * Repozytorium do zarządzania zaszyfrowanymi notatkami.
- * Fasada łącząca CryptoManager (szyfrowanie) i FileHelper (zapis do plików).
+ * Fasada łącząca CryptoManager (szyfrowanie) i InternalStorageHelper (zapis do plików).
  *
  * Implementuje wzorzec Repository jako "single source of truth" dla danych notatki.
  */
@@ -72,7 +72,7 @@ public class NoteRepository {
         cryptoManager.encrypt(inputStream, encryptedStream);
 
         byte[] encryptedData = encryptedStream.toByteArray();
-        FileHelper.saveFile(context, ENCRYPTED_NOTE_FILE, encryptedData);
+        InternalStorageHelper.saveFile(context, ENCRYPTED_NOTE_FILE, encryptedData);
     }
 
     /**
@@ -89,7 +89,7 @@ public class NoteRepository {
             throw new FileNotFoundException("Note file does not exist");
         }
 
-        byte[] encryptedData = FileHelper.readFile(context, ENCRYPTED_NOTE_FILE);
+        byte[] encryptedData = InternalStorageHelper.readFile(context, ENCRYPTED_NOTE_FILE);
 
         ByteArrayInputStream encryptedStream = new ByteArrayInputStream(encryptedData);
         ByteArrayOutputStream decryptedStream = new ByteArrayOutputStream();
@@ -106,7 +106,7 @@ public class NoteRepository {
      * @return true jeśli zaszyfrowany plik notatki istnieje, false w przeciwnym wypadku
      */
     public boolean noteExists() {
-        return FileHelper.fileExists(context, ENCRYPTED_NOTE_FILE);
+        return InternalStorageHelper.fileExists(context, ENCRYPTED_NOTE_FILE);
     }
 
     /**
@@ -116,7 +116,7 @@ public class NoteRepository {
      * @return true jeśli notatka została usunięta, false jeśli nie istniała
      */
     public boolean deleteNote() {
-        return FileHelper.deleteFile(context, ENCRYPTED_NOTE_FILE);
+        return InternalStorageHelper.deleteFile(context, ENCRYPTED_NOTE_FILE);
     }
 
     /**
@@ -398,6 +398,7 @@ aną treścią.
             title = importedData.substring(0, separatorIndex);
             content = importedData.substring(separatorIndex + 5);
         }
+
 
         // Utwórz nową notatkę
         NoteData newNote = createNote();

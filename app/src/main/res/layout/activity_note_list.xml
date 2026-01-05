@@ -18,7 +18,7 @@
             android:background="?attr/colorPrimary"
             android:elevation="4dp"
             android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
-            app:title="Bezpieczny Notatnik" />
+            app:popupTheme="@style/ThemeOverlay.AppCompat.Light" />
 
         <!-- RecyclerView dla listy notatek -->
         <androidx.recyclerview.widget.RecyclerView

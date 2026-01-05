@@ -1171,14 +1171,14 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 
 ## 🎯 Sprint 7: Dokończenie Multi-Note + UI dla Eksportu/Importu
 
-**Status:** [IN_PROGRESS] - 2/5 zadań zakończonych
+**Status:** [IN_PROGRESS] - 3/5 zadań zakończonych
 
 **Cel:** Dokończenie funkcjonalności wielonotatkowych: dodanie UI dla eksportu/importu danych i menu opcji w MainActivity.
 
 **Postęp:**
 - ✅ T-7.1: UI dla Eksportu/Importu - DONE
 - ✅ T-7.2: Opcja "Udostępnij notatkę" - DONE
-- ⏳ T-7.3: Auto-save w MainActivity - TODO
+- ✅ T-7.3: Auto-save w MainActivity - DONE
 - ⏳ T-7.4: Testy UI (Espresso) - TODO
 - ⏳ T-7.5: Dokumentacja techniczna - TODO
 
@@ -1230,14 +1230,24 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 - Walidacja - pusta notatka nie może być udostępniona
 - Tytuł jako subject
 
-### [TODO] T-7.3: Auto-save w MainActivity
+### [DONE] T-7.3: Auto-save w MainActivity
 
 **Opis:** Automatyczny zapis notatki przy wyjściu lub co X sekund.
 
-**Akcja:**
-- onPause() → auto-save jeśli treść się zmieniła
-- TextWatcher z debounce (3 sekundy) → auto-save w tle
-- Toast "Zapisano automatycznie" (subtelny)
+**Implementacja:**
+- ✅ Dodano Handler i Runnable dla auto-save
+- ✅ TextWatcher z debounce (3 sekundy) - zapisuje po 3 sekundach od ostatniej zmiany
+- ✅ onPause() - auto-save przy wyjściu z activity
+- ✅ onDestroy() - czyszczenie handler (leak prevention)
+- ✅ performAutoSave() - sprawdza czy treść się zmieniła przed zapisem
+- ✅ Toast "Zapisano automatycznie" (subtelny, krótki)
+- ✅ Bez wymagania biometrii przy auto-save (lepszy UX)
+
+**Funkcjonalność:**
+- Auto-save aktywuje się po 3 sekundach od ostatniej zmiany
+- Auto-save przy wyjściu z notatki (przycisk back, przełączenie app)
+- Zapisuje tylko jeśli treść rzeczywiście się zmieniła
+- Użytkownik nie traci danych nawet jeśli zapomni kliknąć "Zapisz"
 
 ### [TODO] T-7.4: Testy UI (Espresso)
 

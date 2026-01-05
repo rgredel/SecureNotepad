@@ -26,20 +26,17 @@ public class MainViewModel extends ViewModel {
     private final NoteRepository repository;
     private final ExecutorService executorService;
     private final MutableLiveData<NoteState> noteStateLiveData;
+    private final MutableLiveData<ExportImportResult> exportResultLiveData;
+    private final MutableLiveData<ExportImportResult> importResultLiveData;
 
-    // Sprint 6: ID aktualnie edytowanej notatki (null = nowa notatka)
     private String currentNoteId = null;
 
-    /**
-     * Konstruktor ViewModelu.
-     * Używany przez MainViewModelFactory.
-     *
-     * @param repository Repository do operacji na notatkach
-     */
     public MainViewModel(@NonNull NoteRepository repository) {
         this.repository = repository;
         this.executorService = Executors.newSingleThreadExecutor();
         this.noteStateLiveData = new MutableLiveData<>(NoteState.initial());
+        this.exportResultLiveData = new MutableLiveData<>();
+        this.importResultLiveData = new MutableLiveData<>();
     }
 
     /**
@@ -60,15 +57,19 @@ public class MainViewModel extends ViewModel {
         return currentNoteId;
     }
 
-    /**
-     * Observable state dla UI.
-     * UI powinno obserwować ten LiveData i reagować na zmiany stanu.
-     *
-     * @return LiveData z aktualnym stanem notatki
-     */
     @NonNull
     public LiveData<NoteState> getNoteState() {
         return noteStateLiveData;
+    }
+
+    @NonNull
+    public LiveData<ExportImportResult> getExportResult() {
+        return exportResultLiveData;
+    }
+
+    @NonNull
+    public LiveData<ExportImportResult> getImportResult() {
+        return importResultLiveData;
     }
 
     /**
@@ -210,16 +211,9 @@ public class MainViewModel extends ViewModel {
         }
     }
 
-    /**
-     * Eksportuje notatkę do pliku zabezpieczonego hasłem.
-     * Sprint 7: Eksportuje konkretną notatkę (currentNoteId).
-     *
-     * @param password Hasło do zaszyfrowania (będzie wyczyszczone po użyciu)
-     * @param exportFile Plik docelowy eksportu
-     */
     public void exportNote(@NonNull char[] password, @NonNull File exportFile) {
         if (currentNoteId == null) {
-            noteStateLiveData.postValue(NoteState.error("Brak ID notatki do eksportu"));
+            exportResultLiveData.postValue(ExportImportResult.error("Brak ID notatki do eksportu"));
             return;
         }
 
@@ -228,58 +222,47 @@ public class MainViewModel extends ViewModel {
         executorService.execute(() -> {
             try {
                 repository.exportNote(currentNoteId, password, exportFile);
-
-                // Wyczyść hasło z pamięci
                 java.util.Arrays.fill(password, '0');
 
-                // Odśwież stan (załaduj ponownie notatkę)
+                exportResultLiveData.postValue(ExportImportResult.success(exportFile));
+
                 NoteData note = repository.getNote(currentNoteId);
                 if (note != null) {
                     noteStateLiveData.postValue(NoteState.success(note.getContent()));
                 }
             } catch (Exception e) {
-                // Wyczyść hasło nawet w przypadku błędu
                 java.util.Arrays.fill(password, '0');
-
-                String errorMessage = "Eksport nie powiódł się: " + e.getMessage();
-                noteStateLiveData.postValue(NoteState.error(errorMessage));
+                exportResultLiveData.postValue(ExportImportResult.error("Eksport nie powiódł się: " + e.getMessage()));
+                noteStateLiveData.postValue(NoteState.initial());
             }
         });
     }
 
-    /**
-     * Importuje notatkę z pliku zabezpieczonego hasłem.
-     * Sprint 7: Tworzy NOWĄ notatkę (nie nadpisuje aktualnej).
-     *
-     * @param password Hasło do odszyfrowania (będzie wyczyszczone po użyciu)
-     * @param importFile Plik źródłowy importu
-     */
     public void importNote(@NonNull char[] password, @NonNull File importFile) {
         noteStateLiveData.postValue(NoteState.loading());
 
         executorService.execute(() -> {
             try {
-                // Import tworzy NOWĄ notatkę i zwraca jej ID
                 String newNoteId = repository.importNoteAsNew(password, importFile);
-
-                // Wyczyść hasło z pamięci
                 java.util.Arrays.fill(password, '0');
 
-                // Załaduj zaimportowaną notatkę
+                importFile.delete();
+
                 NoteData note = repository.getNote(newNoteId);
                 if (note != null) {
                     currentNoteId = newNoteId;
                     noteStateLiveData.postValue(NoteState.success(note.getContent()));
                 }
+                importResultLiveData.postValue(ExportImportResult.success());
             } catch (Exception e) {
-                // Wyczyść hasło nawet w przypadku błędu
                 java.util.Arrays.fill(password, '0');
 
                 String errorMessage = "Import nie powiódł się: " + e.getMessage();
                 if (e.getMessage() != null && e.getMessage().contains("decrypt")) {
                     errorMessage = "Błędne hasło lub uszkodzony plik";
                 }
-                noteStateLiveData.postValue(NoteState.error(errorMessage));
+                importResultLiveData.postValue(ExportImportResult.error(errorMessage));
+                noteStateLiveData.postValue(NoteState.initial());
             }
         });
     }
