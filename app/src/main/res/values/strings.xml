@@ -70,4 +70,12 @@
     <string name="share_empty_note">Notatka jest pusta</string>
     <string name="share_chooser_title">Udostępnij notatkę przez</string>
     <string name="default_note_title">Notatka</string>
+
+    <!-- Content Provider -->
+    <string name="permission_read_notes_label">Odczyt zaszyfrowanych notatek</string>
+    <string name="permission_read_notes_description">Pozwala na odczyt notatek (wymaga autoryzacji biometrycznej)</string>
+    <string name="external_access_title">Zewnętrzny dostęp do danych</string>
+    <string name="external_access_message">Aplikacja %1$s prosi o dostęp do notatek.\n\nAutoryzuj biometrycznie aby kontynuować.</string>
+    <string name="external_access_authorize">Autoryzuj</string>
+    <string name="external_access_deny">Odmów</string>
 </resources>

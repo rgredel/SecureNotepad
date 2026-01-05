@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Custom permission dla Content Provider -->
+    <permission
+        android:name="pl.edu.pk.securenotepad.READ_NOTES"
+        android:label="@string/permission_read_notes_label"
+        android:description="@string/permission_read_notes_description"
+        android:protectionLevel="dangerous" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -26,6 +33,14 @@
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="false" />
+
+        <!-- Content Provider dla innych aplikacji (wymaga biometrii) -->
+        <provider
+            android:name=".provider.NotesContentProvider"
+            android:authorities="pl.edu.pk.securenotepad.provider"
+            android:exported="true"
+            android:permission="pl.edu.pk.securenotepad.READ_NOTES"
+            android:readPermission="pl.edu.pk.securenotepad.READ_NOTES" />
 
     </application>
 

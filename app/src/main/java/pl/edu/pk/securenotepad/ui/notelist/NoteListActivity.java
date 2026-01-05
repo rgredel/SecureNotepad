@@ -1,7 +1,11 @@
 package pl.edu.pk.securenotepad.ui.notelist;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -19,6 +23,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.io.File;
@@ -27,10 +32,12 @@ import java.io.InputStream;
 
 import pl.edu.pk.securenotepad.R;
 import pl.edu.pk.securenotepad.data.model.NoteData;
+import pl.edu.pk.securenotepad.provider.NotesContentProvider;
 import pl.edu.pk.securenotepad.security.SecurityCheckResult;
 import pl.edu.pk.securenotepad.security.SecurityChecker;
 import pl.edu.pk.securenotepad.ui.main.MainActivity;
 import pl.edu.pk.securenotepad.ui.main.MainViewModelFactory;
+import pl.edu.pk.securenotepad.ui.util.BiometricHelper;
 import pl.edu.pk.securenotepad.ui.util.PasswordDialog;
 
 /**
@@ -51,6 +58,9 @@ public class NoteListActivity extends AppCompatActivity implements NotesAdapter.
 
     // Import launcher
     private ActivityResultLauncher<String[]> importFileLauncher;
+
+    // Content Provider auth broadcast receiver
+    private BroadcastReceiver authRequestReceiver;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,9 +83,97 @@ public class NoteListActivity extends AppCompatActivity implements NotesAdapter.
         setupListeners();
         setupObservers();
         initImportLauncher();
+        registerAuthReceiver();
 
         // Załaduj notatki
         viewModel.loadNotes();
+    }
+
+    private void registerAuthReceiver() {
+        authRequestReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String requestId = intent.getStringExtra(NotesContentProvider.EXTRA_REQUEST_ID);
+                String callerPackage = intent.getStringExtra(NotesContentProvider.EXTRA_CALLER_PACKAGE);
+                showExternalAccessDialog(requestId, callerPackage);
+            }
+        };
+
+        IntentFilter filter = new IntentFilter(NotesContentProvider.ACTION_REQUEST_AUTH);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(authRequestReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(authRequestReceiver, filter);
+        }
+    }
+
+    private void showExternalAccessDialog(String requestId, String callerPackage) {
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.external_access_title)
+            .setMessage(getString(R.string.external_access_message, callerPackage))
+            .setPositiveButton(R.string.external_access_authorize, (dialog, which) -> {
+                authenticateForExternalAccess(requestId);
+            })
+            .setNegativeButton(R.string.external_access_deny, (dialog, which) -> {
+                NotesContentProvider provider = NotesContentProvider.getInstance();
+                if (provider != null) {
+                    provider.onAuthenticationFailure(requestId, "User denied access");
+                }
+            })
+            .setCancelable(false)
+            .show();
+    }
+
+    private void authenticateForExternalAccess(String requestId) {
+        if (!BiometricHelper.isBiometricAvailable(this)) {
+            NotesContentProvider provider = NotesContentProvider.getInstance();
+            if (provider != null) {
+                provider.onAuthenticationSuccess(requestId);
+            }
+            return;
+        }
+
+        BiometricHelper.showBiometricPrompt(this,
+            getString(R.string.biometric_title),
+            getString(R.string.external_access_title),
+            getString(R.string.biometric_description),
+            getString(R.string.btn_cancel),
+            new BiometricHelper.BiometricCallback() {
+                @Override
+                public void onAuthenticationSucceeded() {
+                    NotesContentProvider provider = NotesContentProvider.getInstance();
+                    if (provider != null) {
+                        provider.onAuthenticationSuccess(requestId);
+                    }
+                    Toast.makeText(NoteListActivity.this,
+                        "Dostęp autoryzowany", Toast.LENGTH_SHORT).show();
+                }
+
+                @Override
+                public void onAuthenticationCancelled() {
+                    NotesContentProvider provider = NotesContentProvider.getInstance();
+                    if (provider != null) {
+                        provider.onAuthenticationFailure(requestId, "User cancelled");
+                    }
+                }
+
+                @Override
+                public void onAuthenticationError(int errorCode, String errorMessage) {
+                    NotesContentProvider provider = NotesContentProvider.getInstance();
+                    if (provider != null) {
+                        provider.onAuthenticationFailure(requestId, errorMessage);
+                    }
+                }
+            }
+        );
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (authRequestReceiver != null) {
+            unregisterReceiver(authRequestReceiver);
+        }
     }
 
     private void initViews() {
