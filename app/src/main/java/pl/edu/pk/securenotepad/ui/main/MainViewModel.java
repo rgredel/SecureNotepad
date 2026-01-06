@@ -72,6 +72,15 @@ public class MainViewModel extends ViewModel {
         return importResultLiveData;
     }
 
+    private static final String DEFAULT_NOTE_CONTENT =
+        "Moja tajna notatka\n---\n" +
+        "Ta notatka jest bezpiecznie zaszyfrowana algorytmem AES-256-GCM.\n\n" +
+        "🔐 Twoje dane są chronione przez:\n" +
+        "• Szyfrowanie AES-256 w Android KeyStore\n" +
+        "• Uwierzytelnianie biometryczne\n" +
+        "• Ochronę przed zrzutami ekranu\n\n" +
+        "Możesz teraz edytować tę notatkę...";
+
     /**
      * Ładuje notatkę z storage w tle.
      * Sprint 6: Jeśli currentNoteId == null, tworzy nową notatkę.
@@ -83,10 +92,10 @@ public class MainViewModel extends ViewModel {
         executorService.execute(() -> {
             try {
                 if (currentNoteId == null) {
-                    // Nowa notatka - utwórz pustą
+                    // Nowa notatka - utwórz z domyślnym tekstem
                     NoteData newNote = repository.createNote();
                     currentNoteId = newNote.getId();
-                    noteStateLiveData.postValue(NoteState.success(""));
+                    noteStateLiveData.postValue(NoteState.success(DEFAULT_NOTE_CONTENT));
                     return;
                 }
 

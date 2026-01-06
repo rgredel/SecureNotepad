@@ -33,7 +33,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/tv_header" />
 
-    <!-- Fetch Button -->
+    <!-- Fetch Notes List Button -->
     <Button
         android:id="@+id/btn_fetch_notes"
         android:layout_width="0dp"
@@ -45,6 +45,42 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/tv_description" />
 
+    <!-- Note Selection -->
+    <TextView
+        android:id="@+id/tv_select_note"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/select_note"
+        android:textSize="14sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/btn_fetch_notes" />
+
+    <Spinner
+        android:id="@+id/spinner_notes"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tv_select_note" />
+
+    <Button
+        android:id="@+id/btn_fetch_content"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/btn_fetch_content"
+        android:textAllCaps="false"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/spinner_notes" />
+
     <!-- Progress Bar -->
     <ProgressBar
         android:id="@+id/progress_bar"
@@ -53,7 +89,7 @@
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/btn_fetch_notes"
+        app:layout_constraintTop_toBottomOf="@id/btn_fetch_content"
         android:layout_marginTop="16dp" />
 
     <!-- Status -->

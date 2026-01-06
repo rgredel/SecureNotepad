@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.io.File;
 
@@ -42,9 +43,12 @@ import pl.edu.pk.securenotepad.util.FileHelper;
  */
 public class MainActivity extends AppCompatActivity {
     
+    private EditText etTitle;
     private EditText etNoteContent;
     private Button btnSave;
-    private Button btnClear;
+    private Button btnExport;
+    private Button btnDelete;
+    private SwitchMaterial switchAutosave;
     private ProgressBar progressBar;
     private MainViewModel viewModel;
     private FileHelper fileHelper;
@@ -57,8 +61,10 @@ public class MainActivity extends AppCompatActivity {
 
     private final Handler autoSaveHandler = new Handler(Looper.getMainLooper());
     private Runnable autoSaveRunnable;
+    private String lastSavedTitle = "";
     private String lastSavedContent = "";
     private boolean contentChanged = false;
+    private boolean autosaveEnabled = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -122,9 +128,12 @@ public class MainActivity extends AppCompatActivity {
         androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
+        etTitle = findViewById(R.id.et_title);
         etNoteContent = findViewById(R.id.et_note_content);
         btnSave = findViewById(R.id.btn_save);
-        btnClear = findViewById(R.id.btn_clear);
+        btnExport = findViewById(R.id.btn_export);
+        btnDelete = findViewById(R.id.btn_delete);
+        switchAutosave = findViewById(R.id.switch_autosave);
         progressBar = findViewById(R.id.progress_bar);
     }
 
@@ -183,20 +192,47 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateLoadingState(boolean isLoading) {
         progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
+        etTitle.setEnabled(!isLoading);
         etNoteContent.setEnabled(!isLoading);
         btnSave.setEnabled(!isLoading);
-        btnClear.setEnabled(!isLoading);
+        btnExport.setEnabled(!isLoading);
+        btnDelete.setEnabled(!isLoading);
     }
 
-    private void updateNoteContent(String content) {
-        String currentText = etNoteContent.getText().toString();
-        if (!currentText.equals(content)) {
-            etNoteContent.setText(content);
-            if (content != null) {
-                etNoteContent.setSelection(content.length());
+    private void updateNoteContent(String fullContent) {
+        if (fullContent == null) fullContent = "";
+
+        // Parsuj tytuł (pierwsza linia) i treść (reszta)
+        String title = "";
+        String content = "";
+
+        int separatorIndex = fullContent.indexOf("\n---\n");
+        if (separatorIndex != -1) {
+            title = fullContent.substring(0, separatorIndex);
+            content = fullContent.substring(separatorIndex + 5); // skip "\n---\n"
+        } else {
+            // Stary format - pierwsza linia to tytuł
+            int newlineIndex = fullContent.indexOf('\n');
+            if (newlineIndex != -1) {
+                title = fullContent.substring(0, newlineIndex);
+                content = fullContent.substring(newlineIndex + 1);
+            } else {
+                title = fullContent;
             }
-            lastSavedContent = content;
         }
+
+        String currentTitle = etTitle.getText().toString();
+        String currentContent = etNoteContent.getText().toString();
+
+        if (!currentTitle.equals(title)) {
+            etTitle.setText(title);
+        }
+        if (!currentContent.equals(content)) {
+            etNoteContent.setText(content);
+        }
+
+        lastSavedTitle = title;
+        lastSavedContent = content;
     }
 
     private void showError(String message) {
@@ -209,41 +245,87 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnSave.setOnClickListener(v -> {
-            String text = etNoteContent.getText().toString();
-            requireBiometricAuthenticationForSave(text);
+            String fullText = buildFullNoteText();
+            requireBiometricAuthenticationForSave(fullText);
         });
 
-        btnClear.setOnClickListener(v -> viewModel.clearNote());
+        btnExport.setOnClickListener(v -> showExportDialog());
+
+        btnDelete.setOnClickListener(v -> showDeleteNoteDialog());
+
+        switchAutosave.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            autosaveEnabled = isChecked;
+            if (!isChecked) {
+                autoSaveHandler.removeCallbacks(autoSaveRunnable);
+            }
+        });
 
         setupAutoSave();
     }
 
+    private String buildFullNoteText() {
+        String title = etTitle.getText().toString().trim();
+        String content = etNoteContent.getText().toString();
+
+        if (title.isEmpty()) {
+            return content;
+        }
+        return title + "\n---\n" + content;
+    }
+
+    private void showDeleteNoteDialog() {
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.delete_note)
+            .setMessage(R.string.delete_note_confirm)
+            .setPositiveButton(R.string.btn_delete, (dialog, which) -> {
+                viewModel.clearNote();
+                finish();
+            })
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show();
+    }
+
     private void setupAutoSave() {
-        etNoteContent.addTextChangedListener(new TextWatcher() {
+        TextWatcher autoSaveWatcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                autoSaveHandler.removeCallbacks(autoSaveRunnable);
+                if (autoSaveRunnable != null) {
+                    autoSaveHandler.removeCallbacks(autoSaveRunnable);
+                }
                 contentChanged = true;
             }
 
             @Override
             public void afterTextChanged(Editable s) {
+                if (!autosaveEnabled) return;
+
                 if (autoSaveRunnable == null) {
                     autoSaveRunnable = MainActivity.this::performAutoSave;
                 }
                 autoSaveHandler.postDelayed(autoSaveRunnable, 3000);
             }
-        });
+        };
+
+        etTitle.addTextChangedListener(autoSaveWatcher);
+        etNoteContent.addTextChangedListener(autoSaveWatcher);
     }
 
     private void performAutoSave() {
+        if (!autosaveEnabled) return;
+
+        String currentTitle = etTitle.getText().toString();
         String currentContent = etNoteContent.getText().toString();
 
-        if (!currentContent.equals(lastSavedContent) && contentChanged) {
-            viewModel.saveNote(currentContent);
+        boolean titleChanged = !currentTitle.equals(lastSavedTitle);
+        boolean contentTextChanged = !currentContent.equals(lastSavedContent);
+
+        if ((titleChanged || contentTextChanged) && contentChanged) {
+            String fullText = buildFullNoteText();
+            viewModel.saveNote(fullText);
+            lastSavedTitle = currentTitle;
             lastSavedContent = currentContent;
             contentChanged = false;
             showMessage(R.string.auto_saved);
@@ -344,9 +426,6 @@ public class MainActivity extends AppCompatActivity {
 
         if (id == R.id.menu_share) {
             shareNote();
-            return true;
-        } else if (id == R.id.menu_export) {
-            showExportDialog();
             return true;
         } else if (id == R.id.menu_import) {
             showImportFilePicker();
@@ -452,29 +531,23 @@ public class MainActivity extends AppCompatActivity {
 
     private void shareNote() {
         String noteContent = etNoteContent.getText().toString();
+        String title = etTitle.getText().toString().trim();
 
         if (noteContent.isEmpty()) {
             showMessage(R.string.share_empty_note);
             return;
         }
 
-        String title = extractTitleFromContent(noteContent);
+        if (title.isEmpty()) {
+            title = getString(R.string.default_note_title);
+        }
 
         Intent shareIntent = new Intent(Intent.ACTION_SEND);
         shareIntent.setType("text/plain");
         shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
-        shareIntent.putExtra(Intent.EXTRA_TEXT, noteContent);
+        shareIntent.putExtra(Intent.EXTRA_TEXT, noteContent); // Tylko treść, bez tytułu
 
         startActivity(Intent.createChooser(shareIntent, getString(R.string.share_chooser_title)));
-    }
-
-    private String extractTitleFromContent(String content) {
-        String[] lines = content.split("\n");
-        if (lines.length > 0 && !lines[0].trim().isEmpty()) {
-            String title = lines[0].trim();
-            return title.length() > 50 ? title.substring(0, 47) + "..." : title;
-        }
-        return getString(R.string.default_note_title);
     }
 
     @Override
@@ -483,9 +556,16 @@ public class MainActivity extends AppCompatActivity {
 
         autoSaveHandler.removeCallbacks(autoSaveRunnable);
 
+        String currentTitle = etTitle.getText().toString();
         String currentContent = etNoteContent.getText().toString();
-        if (!currentContent.equals(lastSavedContent) && contentChanged) {
-            viewModel.saveNote(currentContent);
+
+        boolean titleChanged = !currentTitle.equals(lastSavedTitle);
+        boolean contentTextChanged = !currentContent.equals(lastSavedContent);
+
+        if ((titleChanged || contentTextChanged) && contentChanged) {
+            String fullText = buildFullNoteText();
+            viewModel.saveNote(fullText);
+            lastSavedTitle = currentTitle;
             lastSavedContent = currentContent;
             contentChanged = false;
         }

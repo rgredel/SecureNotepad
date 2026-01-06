@@ -34,6 +34,15 @@
             android:name=".ui.main.MainActivity"
             android:exported="false" />
 
+        <!-- Activity do autoryzacji zewnętrznych aplikacji -->
+        <activity
+            android:name=".ui.auth.ExternalAuthActivity"
+            android:exported="true"
+            android:permission="pl.edu.pk.securenotepad.READ_NOTES"
+            android:theme="@style/Theme.BAM_Project"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
+
         <!-- Content Provider dla innych aplikacji (wymaga biometrii) -->
         <provider
             android:name=".provider.NotesContentProvider"

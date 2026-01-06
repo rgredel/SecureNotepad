@@ -18,7 +18,7 @@ import java.io.InputStreamReader;
  * - Test-keys w Build.TAGS
  * - Frida-server detection (procesy i biblioteki)
  */
-public class RootDetection {
+public class  RootDetection {
 
     /**
      * Metoda 1: Sprawdza obecność plików su binary w znanych lokalizacjach.

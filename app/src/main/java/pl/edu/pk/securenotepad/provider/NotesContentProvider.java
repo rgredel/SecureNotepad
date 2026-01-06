@@ -134,13 +134,23 @@ public class NotesContentProvider extends ContentProvider {
      * Metoda call() do autoryzacji i pobierania danych.
      *
      * Użycie z zewnętrznej aplikacji:
-     * 1. call("authenticate", null, null) - uruchamia biometrię, zwraca requestId
-     * 2. Po autoryzacji: call("getNotes", requestId, null) - zwraca dane
+     * 1. call("authenticate", null, null) - uruchamia biometrię, zwraca requestId i authIntent
+     * 2. Po autoryzacji: call("getNotes", requestId, null) - zwraca listę notatek (tytuły + ID)
+     * 3. call("getNoteById", requestId, Bundle{noteId}) - zwraca pełną notatkę z treścią
      */
     @Nullable
     @Override
     public Bundle call(@NonNull String method, @Nullable String arg, @Nullable Bundle extras) {
         Log.d(TAG, "call() method=" + method + " from: " + getCallingPackage());
+
+        // SECURITY: Sprawdź uprawnienie dla WSZYSTKICH metod
+        if (!checkPermission()) {
+            Log.w(TAG, "Permission denied for call() from: " + getCallingPackage());
+            Bundle result = new Bundle();
+            result.putBoolean("success", false);
+            result.putString("error", "Missing permission: " + PERMISSION_READ_NOTES);
+            return result;
+        }
 
         Bundle result = new Bundle();
 
@@ -150,6 +160,10 @@ public class NotesContentProvider extends ContentProvider {
 
             case "getNotes":
                 return handleGetNotes(arg);
+
+            case "getNoteById":
+                String noteId = extras != null ? extras.getString("noteId") : null;
+                return handleGetNoteById(arg, noteId);
 
             case "checkAuthStatus":
                 return handleCheckAuthStatus(arg);
@@ -164,11 +178,7 @@ public class NotesContentProvider extends ContentProvider {
     private Bundle handleAuthenticate() {
         Bundle result = new Bundle();
 
-        if (!checkPermission()) {
-            result.putBoolean("success", false);
-            result.putString("error", "Missing permission: " + PERMISSION_READ_NOTES);
-            return result;
-        }
+        // Uprawnienie już sprawdzone w call()
 
         String callingPackage = getCallingPackage();
         String requestId = java.util.UUID.randomUUID().toString();
@@ -177,20 +187,21 @@ public class NotesContentProvider extends ContentProvider {
         PendingAuthRequest request = new PendingAuthRequest(callingPackage, System.currentTimeMillis());
         pendingRequests.put(requestId, request);
 
-        // Wyślij broadcast do MainActivity żeby pokazała BiometricPrompt
-        Intent intent = new Intent(ACTION_REQUEST_AUTH);
-        intent.setPackage(getContext().getPackageName());
+        // Zwróć Intent do uruchomienia przez klienta (BAL restriction workaround)
+        Intent intent = new Intent(getContext(), pl.edu.pk.securenotepad.ui.auth.ExternalAuthActivity.class);
         intent.putExtra(EXTRA_REQUEST_ID, requestId);
         intent.putExtra(EXTRA_CALLER_PACKAGE, callingPackage);
-        getContext().sendBroadcast(intent);
 
         Log.d(TAG, "Authentication requested, requestId=" + requestId);
 
         result.putBoolean("success", true);
         result.putString("requestId", requestId);
-        result.putString("message", "Biometric authentication required. Listen for " + ACTION_AUTH_RESULT);
+        result.putParcelable("authIntent", intent);
+        result.putString("message", "Start authIntent to authenticate, then listen for " + ACTION_AUTH_RESULT);
         return result;
     }
+
+    private static final long REQUEST_TIMEOUT_MS = 5 * 60 * 1000; // 5 minut
 
     private Bundle handleGetNotes(String requestId) {
         Bundle result = new Bundle();
@@ -209,6 +220,14 @@ public class NotesContentProvider extends ContentProvider {
             return result;
         }
 
+        // Sprawdź timeout (5 minut)
+        if (System.currentTimeMillis() - request.timestamp > REQUEST_TIMEOUT_MS) {
+            pendingRequests.remove(requestId);
+            result.putBoolean("success", false);
+            result.putString("error", "Request expired (timeout)");
+            return result;
+        }
+
         if (!request.authenticated) {
             result.putBoolean("success", false);
             result.putString("error", "Authentication not completed");
@@ -223,43 +242,121 @@ public class NotesContentProvider extends ContentProvider {
             return result;
         }
 
-        // Usuń z pending (jednorazowy dostęp)
-        pendingRequests.remove(requestId);
+        // NIE usuwamy requestId - może być użyty do getNoteById
+        // Request wygaśnie po 5 minutach (sprawdzane w walidacji)
 
         try {
-            // Pobierz notatki
-            List<NoteData> notes = repository.getAllNotes();
+            // Pobierz listę notatek (metadane)
+            List<NoteData> notesList = repository.getAllNotes();
 
-            // Konwertuj do formatu Bundle
-            String[] ids = new String[notes.size()];
-            String[] titles = new String[notes.size()];
-            String[] contents = new String[notes.size()];
-            long[] createdAts = new long[notes.size()];
-            long[] updatedAts = new long[notes.size()];
+            // Załaduj pełną treść każdej notatki
+            String[] ids = new String[notesList.size()];
+            String[] titles = new String[notesList.size()];
+            String[] contents = new String[notesList.size()];
+            long[] createdAts = new long[notesList.size()];
+            long[] updatedAts = new long[notesList.size()];
 
-            for (int i = 0; i < notes.size(); i++) {
-                NoteData note = notes.get(i);
-                ids[i] = note.getId();
-                titles[i] = note.getTitle();
-                contents[i] = note.getContent();
-                createdAts[i] = note.getCreatedAt();
-                updatedAts[i] = note.getUpdatedAt();
+            for (int i = 0; i < notesList.size(); i++) {
+                NoteData noteMeta = notesList.get(i);
+                // Pobierz pełną notatkę z odszyfrowywaną treścią
+                NoteData fullNote = repository.getNote(noteMeta.getId());
+
+                ids[i] = fullNote.getId();
+                titles[i] = fullNote.getTitle();
+                contents[i] = fullNote.getContent(); // Teraz zawiera odszyfrowaną treść
+                createdAts[i] = fullNote.getCreatedAt();
+                updatedAts[i] = fullNote.getUpdatedAt();
             }
 
             result.putBoolean("success", true);
-            result.putInt("count", notes.size());
+            result.putInt("count", notesList.size());
             result.putStringArray("ids", ids);
             result.putStringArray("titles", titles);
             result.putStringArray("contents", contents);
             result.putLongArray("createdAts", createdAts);
             result.putLongArray("updatedAts", updatedAts);
 
-            Log.d(TAG, "Returned " + notes.size() + " notes to " + callingPackage);
+            Log.d(TAG, "Returned " + notesList.size() + " notes to " + callingPackage);
 
         } catch (Exception e) {
             Log.e(TAG, "Failed to get notes", e);
             result.putBoolean("success", false);
             result.putString("error", "Failed to retrieve notes: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+    /**
+     * Pobiera pojedynczą notatkę po ID z pełną odszyfrowaną treścią.
+     */
+    private Bundle handleGetNoteById(String requestId, String noteId) {
+        Bundle result = new Bundle();
+
+        if (requestId == null) {
+            result.putBoolean("success", false);
+            result.putString("error", "Missing requestId");
+            return result;
+        }
+
+        if (noteId == null || noteId.isEmpty()) {
+            result.putBoolean("success", false);
+            result.putString("error", "Missing noteId");
+            return result;
+        }
+
+        PendingAuthRequest request = pendingRequests.get(requestId);
+
+        if (request == null) {
+            result.putBoolean("success", false);
+            result.putString("error", "Invalid or expired requestId");
+            return result;
+        }
+
+        // Sprawdź timeout (5 minut)
+        if (System.currentTimeMillis() - request.timestamp > REQUEST_TIMEOUT_MS) {
+            pendingRequests.remove(requestId);
+            result.putBoolean("success", false);
+            result.putString("error", "Request expired (timeout)");
+            return result;
+        }
+
+        if (!request.authenticated) {
+            result.putBoolean("success", false);
+            result.putString("error", "Authentication not completed");
+            return result;
+        }
+
+        String callingPackage = getCallingPackage();
+        if (!request.callerPackage.equals(callingPackage)) {
+            result.putBoolean("success", false);
+            result.putString("error", "Package mismatch");
+            return result;
+        }
+
+        try {
+            // Pobierz notatkę z odszyfrowaną treścią
+            NoteData note = repository.getNote(noteId);
+
+            if (note == null) {
+                result.putBoolean("success", false);
+                result.putString("error", "Note not found: " + noteId);
+                return result;
+            }
+
+            result.putBoolean("success", true);
+            result.putString("id", note.getId());
+            result.putString("title", note.getTitle());
+            result.putString("content", note.getContent());
+            result.putLong("createdAt", note.getCreatedAt());
+            result.putLong("updatedAt", note.getUpdatedAt());
+
+            Log.d(TAG, "Returned note " + noteId + " to " + callingPackage);
+
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to get note " + noteId, e);
+            result.putBoolean("success", false);
+            result.putString("error", "Failed to retrieve note: " + e.getMessage());
         }
 
         return result;

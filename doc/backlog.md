@@ -1500,9 +1500,19 @@ public class AccessLog {
 
 ---
 
-### [TODO] T-7.4: Client Example App (Demo)
+### [IN_PROGRESS] T-7.4: Client Example App (Demo)
 
 **Opis:** Prosta aplikacja demo pokazująca jak korzystać z Content Provider.
+
+**Implementacja:**
+- ✅ Moduł `demo-client` z osobnym pakietem `pl.edu.pk.democlient`
+- ✅ `DemoClientActivity` - pokazuje jak pobrać notatki z SecureNotepad
+- ✅ Użycie `ContentResolver.call()` do autoryzacji i pobierania danych
+- ✅ Obsługa broadcast `AUTH_RESULT` do otrzymania wyniku biometrii
+- 🔄 **ULEPSZENIA (W TOKU):**
+  - Automatyczne przekierowanie do SecureNotepad po kliknięciu "Pobierz notatki"
+  - Nowe `ExternalAuthActivity` w SecureNotepad (zamiast broadcast → explicit Intent)
+  - Wyświetlanie pełnej treści notatki (nie tylko tytułu)
 
 #### Example Client:
 ```java

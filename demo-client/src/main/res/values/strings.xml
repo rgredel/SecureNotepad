@@ -1,7 +1,10 @@
 <resources>
     <string name="app_name">Demo Client - SecureNotepad</string>
     <string name="description">Ta aplikacja demonstruje jak zewnętrzna aplikacja może pobierać notatki z SecureNotepad przez Content Provider.\n\nKażdy dostęp wymaga autoryzacji biometrycznej użytkownika.</string>
-    <string name="btn_fetch_notes">📥 Pobierz notatki z SecureNotepad</string>
+    <string name="btn_fetch_notes">📥 Pobierz listę notatek</string>
+    <string name="select_note">Wybierz notatkę do pobrania:</string>
+    <string name="btn_fetch_content">📄 Pobierz treść notatki</string>
     <string name="status_ready">Gotowy do pobrania notatek</string>
+    <string name="no_notes_available">Brak notatek</string>
 </resources>
 
