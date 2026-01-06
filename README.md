@@ -18,6 +18,7 @@
 - [Content Provider API](#-content-provider-api)
 - [Budowanie projektu](#-budowanie-projektu)
 - [Testowanie](#-testowanie)
+- [Dokumentacja](#-dokumentacja)
 - [Licencja](#-licencja)
 
 ## 📝 Opis
@@ -277,6 +278,18 @@ keyPassword=your_key_password
 | NotesContentProvider | 11 |
 | SecurityAudit | 12 |
 | **RAZEM** | **~96** |
+
+## 📚 Dokumentacja
+
+Szczegółowa dokumentacja projektu znajduje się w katalogu `doc/`:
+
+| Dokument | Opis |
+|----------|------|
+| [📊 Dokumentacja Biznesowa](doc/dokumentacja_biznesowa.md) | Opis produktu, persony użytkowników, lista funkcjonalności, przypadki użycia, porównanie z konkurencją |
+| [🔧 Dokumentacja Techniczna](doc/dokumentacja_techniczna.md) | Architektura systemu, warstwa danych, kryptografia, Content Provider API, bezpieczeństwo, NDK |
+| [📋 Backlog](doc/backlog.md) | Lista zadań i statusy sprintów |
+| [🧪 Scenariusze Testowe](doc/scenariusze_testowe.md) | Przypadki testowe dla manualnej weryfikacji |
+| [📝 Kontekst Techniczny](doc/kontekst_techniczny.md) | Standardy kodowania i architektura |
 
 ## 📄 Licencja
 
