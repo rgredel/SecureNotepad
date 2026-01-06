@@ -39,7 +39,7 @@
             android:name=".ui.auth.ExternalAuthActivity"
             android:exported="true"
             android:permission="pl.edu.pk.securenotepad.READ_NOTES"
-            android:theme="@style/Theme.BAM_Project"
+            android:theme="@style/Theme.SecureNotepad.Dialog"
             android:excludeFromRecents="true"
             android:taskAffinity="" />
 
