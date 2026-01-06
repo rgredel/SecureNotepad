@@ -1590,7 +1590,40 @@ String content = note.getString("content");
 
 ---
 
-### [TODO] T-7.5: Dokumentacja & Testy
+### [DONE] T-7.5: Dokumentacja & Testy
+
+**Status:** ✅ ZAIMPLEMENTOWANE
+
+**Wykonane:**
+- ✅ API documentation w `demo-client/README.md`:
+  * Pełna dokumentacja API Content Provider
+  * Tabela metod call() z argumentami i zwracanymi danymi
+  * Przykłady kodu Java
+  * Diagram przepływu autoryzacji
+  * Tabela błędów i rozwiązań
+- ✅ Aktualizacja `kontekst_techniczny.md`:
+  * Sekcja "Provider Layer" w architekturze
+  * Aktualna struktura katalogów z wszystkimi pakietami
+  * Sekcja "Multi-Note Architecture" (storage model, SQLite schema)
+  * Sekcja "Content Provider API" (URI, permission, metody, flow, bezpieczeństwo)
+- ✅ Testy jednostkowe `NotesContentProviderTest.java` (11 testów):
+  * authenticate - requestId i authIntent
+  * getNotes - bez requestId, z invalid requestId, bez biometrii
+  * getNoteById - walidacja parametrów
+  * checkAuthStatus - valid/invalid requestId
+  * unknownMethod - error handling
+- ✅ Testy bezpieczeństwa `SecurityAuditTest.java` (14 testów):
+  * Root Detection - wszystkie metody
+  * Frida Detection - serwer i porty
+  * Security Checker - performSecurityCheck, isSafeDevice
+  * SecurityCheckResult - model wyniku
+  * FLAG_SECURE - weryfikacja stałej
+  * Content Provider permission - protectionLevel
+  * Encryption - KeyStore, AES/GCM, PBKDF2
+- ✅ Aktualizacja `scenariusze_testowe.md`:
+  * Nowe scenariusze TC-5.0-3 do TC-5.0-8 (Content Provider)
+  * Nowe scenariusze TC-MN-1 do TC-MN-7 (Multi-Note)
+  * Tabela podsumowania testów automatycznych (~96 testów)
 
 **Akcja:**
 - API documentation dla developers (jak używać Content Provider)
