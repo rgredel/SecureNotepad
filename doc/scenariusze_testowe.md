@@ -1,6 +1,6 @@
 # Scenariusze Testowe (Manualne)
 
-Dokument zawiera listę przypadków testowych do manualnej weryfikacji aplikacji "Bezpieczny Notatnik" na fizycznym urządzeniu lub emulatorze. Scenariusze podzielono według wymagań na poszczególne oceny.
+Dokument zawiera listę przypadków testowych do manualnej weryfikacji aplikacji "SecureNotepad" na fizycznym urządzeniu lub emulatorze. Scenariusze podzielono według wymagań na poszczególne oceny.
 
 > **Wstęp:** Przed rozpoczęciem testów upewnij się, że aplikacja jest zainstalowana na urządzeniu. Dla testów 3.5+ wymagane jest skonfigurowanie blokady ekranu i biometrii (PIN/Odcisk palca) w ustawieniach systemu Android.
 
@@ -89,7 +89,7 @@ Dokument zawiera listę przypadków testowych do manualnej weryfikacji aplikacji
 ### TC-4.0-2: Ukrywanie w "Ostatnich Aplikacjach" (Recents)
 1. Otwórz aplikację.
 2. Przełącz się do widoku wielozadaniowości (przycisk "Kwadrat" lub gest od dołu).
-3. Spójrz na miniaturkę aplikacji "Bezpieczny Notatnik".
+3. Spójrz na miniaturkę aplikacji "SecureNotepad".
 4. **Oczekiwany rezultat:** Miniaturka jest **biała/czarna** lub zamazana. Nie widać treści notatki na podglądzie.
 
 ---

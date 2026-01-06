@@ -1,4 +1,4 @@
-# Plan Realizacji: Bezpieczny Notatnik (Secure Notepad)
+# Plan Realizacji: SecureNotepad
 
 Ten dokument opisuje plan implementacji bezpiecznej aplikacji notatnika na system Android, zgodnie z wymaganiami z pliku `Projekt.pdf`. Celem jest osiągnięcie pełnej funkcjonalności (ocena 5.0).
 

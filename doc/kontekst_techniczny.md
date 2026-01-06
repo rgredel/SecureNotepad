@@ -1,6 +1,6 @@
 # Kontekst Techniczny i Architektura
 
-Ten dokument definiuje standardy techniczne, architekturę i strukturę kodu dla projektu "Bezpieczny Notatnik". Służy jako wytyczne dla programistów oraz kontekst dla AI (Copilot).
+Ten dokument definiuje standardy techniczne, architekturę i strukturę kodu dla projektu "SecureNotepad". Służy jako wytyczne dla programistów oraz kontekst dla AI (Copilot).
 
 ## 1. Architektura
 Projekt będzie realizowany w oparciu o wzorzec **MVVM (Model-View-ViewModel)** zgodnie z zaleceniami Google (Guide to App Architecture).

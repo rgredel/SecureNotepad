@@ -1,6 +1,6 @@
 # 🔐 SecureNotepad
 
-**Bezpieczny Notatnik** - aplikacja Android do przechowywania zaszyfrowanych notatek z zaawansowanymi funkcjami bezpieczeństwa.
+**SecureNotepad** - aplikacja Android do przechowywania zaszyfrowanych notatek z zaawansowanymi funkcjami bezpieczeństwa.
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API-30%2B-brightgreen.svg)](https://android-arsenal.com/api?level=30)

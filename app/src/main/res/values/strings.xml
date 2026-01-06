@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Bezpieczny Notatnik</string>
+    <string name="app_name">SecureNotepad</string>
 
     <!-- Main Activity -->
     <string name="hint_note_content">Pierwsza linia = tytuł notatki\n\nWpisz treść…</string>

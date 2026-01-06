@@ -20,6 +20,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = 'BAM_Project'
+rootProject.name = 'SecureNotepad'
 include ':app'
 include ':demo-client'
