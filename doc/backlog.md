@@ -377,8 +377,8 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 
 ## 🛡️ Sprint 4: Security Boost (Biometria & Flags)
 
-### [TODO] T-4.1: Secure Flag
-### [DONE] T-4.1: Secure Flag
+### [CLOSED] T-4.1: Secure Flag
+### [CLOSED] T-4.1: Secure Flag
 **Opis:** Dodanie FLAG_SECURE do MainActivity.
 **Akcja:** W `MainActivity.onCreate` dodaj `getWindow().setFlags(FLAG_SECURE, FLAG_SECURE)`.
 
@@ -397,7 +397,7 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Kompatybilne z Android 11+ (minSdk 30)
 - Nie wpływa na wydajność aplikacji
 
-### [DONE] T-4.2: Biometric Helper
+### [CLOSED] T-4.2: Biometric Helper
 **Opis:** Klasa `ui/util/BiometricHelper.java` obsługująca `BiometricPrompt`.
 
 **Implementacja:**
@@ -441,7 +441,7 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 - Możliwość wymagania biometrii przy każdym odczycie/zapisie notatki
 - Biometric-bound encryption keys (wymaga CryptoObject w BiometricPrompt)
 
-### [DONE] T-4.3: UI dla Eksportu/Importu/Czyszczenia Danych
+### [CLOSED] T-4.3: UI dla Eksportu/Importu/Czyszczenia Danych
 **Opis:** Dodanie interfejsu użytkownika dla funkcjonalności zaimplementowanych w T-1.2 (eksport/import/clearAllData).
 
 **User Story:**
@@ -632,9 +632,20 @@ Ten dokument zawiera listę precyzyjnych zadań (Ticketów) do wykonania przez a
 3. Dodatkowy algorytm szyfrujący w C++ (Android NDK) - kod maszynowy zamiast bajtowego
 4. Funkcja w C++ robi XOR (lub inny prosty algorytm) przed głównym szyfrowaniem AES
 
-### [TODO] T-5.1: Root & Frida Detection
+### [CLOSED] T-5.1: Root & Frida Detection
 
 **Opis:** Wykrywanie zroot'owanych urządzeń i narzędzi do reverse engineering (frida-server).
+
+**Status:** ✅ ZAIMPLEMENTOWANE
+
+**Implementacja:**
+- ✅ `RootDetection.java` - wykrywanie root access (su binary, Magisk, SuperSU, build tags)
+- ✅ `SecurityChecker.java` - singleton helper class
+- ✅ `SecurityCheckResult.java` - model wyniku sprawdzenia
+- ✅ Wykrywanie frida-server (procesy, porty, biblioteki)
+- ✅ AlertDialog z ostrzeżeniem i listą zagrożeń
+- ✅ Integracja w MainActivity.onCreate()
+- ✅ Użytkownik może kontynuować na własne ryzyko
 
 **User Story:**
 *   **Jako** deweloper dbający o bezpieczeństwo
@@ -725,9 +736,20 @@ private void showSecurityWarningDialog(List<String> threats) {
 
 ---
 
-### [TODO] T-5.2: NDK Module - Native Encryption Layer
+### [CLOSED] T-5.2: NDK Module - Native Encryption Layer
 
 **Opis:** Dodatkowa warstwa szyfrowania w C++ (Android NDK). Kod maszynowy zamiast bajtowego - utrudnia reverse engineering.
+
+**Status:** ✅ ZAIMPLEMENTOWANE
+
+**Implementacja:**
+- ✅ `native-crypto.cpp` - implementacja XOR encryption w C++
+- ✅ `CMakeLists.txt` - konfiguracja buildu NDK
+- ✅ `NativeCrypto.java` - JNI wrapper
+- ✅ Funkcje: xorEncrypt, xorDecrypt, generateXorKey
+- ✅ Klucz XOR generowany z device ID i timestamp
+- ✅ Integracja z CryptoManager (double encryption: XOR + AES)
+- ✅ Kompilacja do .so dla arm64-v8a, armeabi-v7a, x86, x86_64
 
 **User Story:**
 *   **Jako** deweloper
@@ -966,7 +988,9 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 
 ---
 
-### [TODO] T-5.3: Integracja i Testy Hardening
+### [CLOSED] T-5.3: Integracja i Testy Hardening
+
+**Status:** ✅ ZAIMPLEMENTOWANE
 
 **Akcja:**
 - Testy root detection na zroot'owanym emulatorze
@@ -1230,7 +1254,7 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 - Walidacja - pusta notatka nie może być udostępniona
 - Tytuł jako subject
 
-### [DONE] T-7.3: Auto-save w MainActivity
+### [CLOSED] T-7.3: Auto-save w MainActivity
 
 **Opis:** Automatyczny zapis notatki przy wyjściu lub co X sekund.
 
@@ -1297,9 +1321,20 @@ public void encrypt(InputStream inputStream, OutputStream outputStream) {
 5. **Logging** - każdy dostęp logowany (timestamp, package name aplikacji)
 6. **Revokable access** - użytkownik może cofnąć dostęp dla aplikacji
 
-### [TODO] T-7.1: Secure Content Provider
+### [CLOSED] T-7.1: Secure Content Provider
 
 **Opis:** Implementacja Content Provider z biometryczną autoryzacją dostępu.
+
+**Status:** ✅ ZAIMPLEMENTOWANE
+
+**Implementacja:**
+- ✅ `NotesContentProvider.java` - pełna implementacja Content Provider
+- ✅ URI: `content://pl.edu.pk.securenotepad.provider/notes`
+- ✅ Metody call(): authenticate, getNotes, getNoteById, checkAuthStatus
+- ✅ Sprawdzanie uprawnień (READ_NOTES permission)
+- ✅ Timeout 5 minut dla sesji autoryzacji
+- ✅ Weryfikacja pakietu (callingPackage)
+- ✅ AndroidManifest z exported=true i custom permission
 
 **Architektura:**
 - `NotesContentProvider` - dziedziczy z `ContentProvider`
@@ -1388,9 +1423,18 @@ public class NotesContentProvider extends ContentProvider {
 
 ---
 
-### [TODO] T-7.2: Biometric Auth Manager dla Content Provider
+### [CLOSED] T-7.2: Biometric Auth Manager dla Content Provider
 
 **Opis:** Manager koordynujący autoryzację biometryczną dla external requests.
+
+**Status:** ✅ ZAIMPLEMENTOWANE
+
+**Implementacja:**
+- ✅ `ExternalAuthActivity.java` - Activity do autoryzacji biometrycznej
+- ✅ Workaround dla BAL (Background Activity Launch) - ContentProvider zwraca Intent
+- ✅ Demo-client uruchamia Intent (ma uprawnienia do startu Activity)
+- ✅ Broadcast z wynikiem autoryzacji (AUTH_RESULT)
+- ✅ Callback do NotesContentProvider (onAuthenticationSuccess/Failure)
 
 **Problem:** Content Provider działa w tle (brak UI), więc nie może bezpośrednio pokazać BiometricPrompt.
 
@@ -1500,7 +1544,7 @@ public class AccessLog {
 
 ---
 
-### [IN_PROGRESS] T-7.4: Client Example App (Demo)
+### [CLOSED] T-7.4: Client Example App (Demo)
 
 **Opis:** Prosta aplikacja demo pokazująca jak korzystać z Content Provider.
 
@@ -1509,42 +1553,40 @@ public class AccessLog {
 - ✅ `DemoClientActivity` - pokazuje jak pobrać notatki z SecureNotepad
 - ✅ Użycie `ContentResolver.call()` do autoryzacji i pobierania danych
 - ✅ Obsługa broadcast `AUTH_RESULT` do otrzymania wyniku biometrii
-- 🔄 **ULEPSZENIA (W TOKU):**
-  - Automatyczne przekierowanie do SecureNotepad po kliknięciu "Pobierz notatki"
-  - Nowe `ExternalAuthActivity` w SecureNotepad (zamiast broadcast → explicit Intent)
-  - Wyświetlanie pełnej treści notatki (nie tylko tytułu)
+- ✅ `ExternalAuthActivity` w SecureNotepad - automatyczne przekierowanie do biometrii
+- ✅ Workaround dla BAL (Background Activity Launch) restriction
+- ✅ Spinner do wyboru notatki + przycisk "Pobierz treść"
+- ✅ Nowe API `getNoteById` do pobierania pełnej treści notatki
+- ✅ Security fix: sprawdzanie uprawnień w call() dla wszystkich metod
+- ✅ Timeout 5 minut dla requestId
 
-#### Example Client:
+**API Content Provider:**
 ```java
-// AndroidManifest.xml
-<uses-permission android:name="pl.edu.pk.securenotepad.READ_NOTES" />
+// 1. Autoryzacja - zwraca requestId i authIntent
+Bundle auth = resolver.call(uri, "authenticate", null, null);
+Intent authIntent = auth.getParcelable("authIntent");
+String requestId = auth.getString("requestId");
+startActivity(authIntent); // Otwiera biometrię w SecureNotepad
 
-// MainActivity.java
-public class ClientActivity extends AppCompatActivity {
-    
-    private void queryNotes() {
-        Uri uri = Uri.parse("content://pl.edu.pk.securenotepad.provider/notes");
-        
-        ContentResolver resolver = getContentResolver();
-        Cursor cursor = resolver.query(uri, null, null, null, null);
-        
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                String title = cursor.getString(cursor.getColumnIndex("title"));
-                String content = cursor.getString(cursor.getColumnIndex("content"));
-                // Use data...
-            }
-            cursor.close();
-        }
-    }
-}
+// 2. Po autoryzacji - pobierz listę notatek
+Bundle notes = resolver.call(uri, "getNotes", requestId, null);
+String[] ids = notes.getStringArray("ids");
+String[] titles = notes.getStringArray("titles");
+
+// 3. Pobierz pełną treść konkretnej notatki
+Bundle extras = new Bundle();
+extras.putString("noteId", selectedId);
+Bundle note = resolver.call(uri, "getNoteById", requestId, extras);
+String content = note.getString("content");
 ```
 
 **Demo scenario:**
-1. Client app wywołuje query
-2. SecureNotepad wyskakuje z dialogiem biometrii
+1. Client app klika "Pobierz listę notatek"
+2. SecureNotepad otwiera się z dialogiem biometrii
 3. Użytkownik autoryzuje
-4. Client dostaje zaszyfrowane dane (lub odszyfrowane - do decyzji)
+4. Client dostaje listę notatek (tytuły + ID)
+5. Użytkownik wybiera notatkę ze Spinner
+6. Client pobiera odszyfrowaną treść przez `getNoteById`
 
 ---
 
