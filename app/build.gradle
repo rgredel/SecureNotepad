@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+// Load signing config from local.properties
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localProperties.load(new FileInputStream(localPropertiesFile))
+}
+
 android {
     namespace 'pl.edu.pk.securenotepad'
     compileSdk 34
@@ -32,9 +39,9 @@ android {
     signingConfigs {
         release {
             storeFile file('release-key.jks')
-            storePassword 'bam123456'
-            keyAlias 'bam_key'
-            keyPassword 'bam123456'
+            storePassword localProperties['RELEASE_STORE_PASSWORD'] ?: ''
+            keyAlias localProperties['RELEASE_KEY_ALIAS'] ?: ''
+            keyPassword localProperties['RELEASE_KEY_PASSWORD'] ?: ''
         }
     }
 
@@ -43,6 +50,14 @@ android {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
+        }
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            if (variant.buildType.name == 'release') {
+                outputFileName = "SecureNotepad-v${variant.versionName}.apk"
+            }
         }
     }
 
